@@ -8,3 +8,7 @@ Thumbs.db
 
 # Local research source materials (PDFs, downloaded site assets, screenshots)
 research/source/
+
+# Local runtime data
+data/
+.pytest-tmp/

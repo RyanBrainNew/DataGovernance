@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import config
+from app.api import router
+from app.db import Database
+from app.errors import AppError
+from app.repository import ProjectRepository
+from app.schemas import FIELD_LABELS
+
+
+def create_app(db_path: Path | str | None = None) -> FastAPI:
+    app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION, docs_url="/api/docs")
+    database = Database(db_path or config.db_path())
+    database.migrate()
+    app.state.db = database
+    app.state.projects = ProjectRepository(database)
+
+    app.include_router(router)
+
+    @app.exception_handler(AppError)
+    async def handle_app_error(_: Request, exc: AppError):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "detail": exc.detail,
+                }
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(_: Request, exc: RequestValidationError):
+        fields: dict[str, str] = {}
+        general: list[str] = []
+        for error in exc.errors():
+            location = [part for part in error["loc"] if part not in ("body", "query", "path")]
+            message = error["msg"].removeprefix("Value error, ")
+            if location:
+                fields.setdefault(str(location[0]), message)
+            else:
+                general.append(message)
+        labels = [FIELD_LABELS.get(key, key) for key in fields]
+        if general:
+            message = "；".join(general)
+        elif labels:
+            message = f"请检查：{'、'.join(labels)}"
+        else:
+            message = "请检查提交内容"
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": message,
+                    "fields": fields,
+                }
+            },
+        )
+
+    assets = config.WEB_DIR / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+    if config.PROTOTYPE_DIR.is_dir():
+        app.mount(
+            "/prototype",
+            StaticFiles(directory=config.PROTOTYPE_DIR, html=True),
+            name="prototype",
+        )
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(config.WEB_DIR / "index.html")
+
+    return app
+

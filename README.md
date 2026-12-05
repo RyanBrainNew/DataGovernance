@@ -1,10 +1,11 @@
 # 医疗数据治理产品研究
 
-本仓库包含三部分内容：
+本仓库包含四部分内容：
 
 1. **颐邦科技竞品拆解**：基于公开官网、汇报材料和招投标信息，还原其产品矩阵、技术路线与商业路径。
 2. **产品方向草案**：从“高质量数据集工具链”转向“医疗数据治理平台”的定位、架构、MVP 与 90 天推进方案。
 3. **可点击产品原型**：一个面向医院数据治理的原创演示原型，用于验证信息架构和核心闭环。
+4. **可运行的体检工作区 v0.1**：项目创建、范围快照、状态流转和审计，FastAPI + SQLite 本地持久化。
 
 ## 快速入口
 
@@ -20,6 +21,25 @@
 - 规则目录 v0：`docs/07-rule-catalog-v0.md`
 - 合成医院数据包：`sample-data/README.md`
 - 公开资料索引：`research/sources.md`
+- 项目工作区实现说明：`docs/08-workspace-v0.md`
+
+## 运行体检工作区（v0.1）
+
+技术栈：Python 3.12+ / FastAPI / SQLite / 原生 HTML + CSS + JS（复用 `prototype/assets` 的设计系统）。
+
+```powershell
+uv venv .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
+.venv\Scripts\python.exe -m app.main
+```
+
+打开 `http://127.0.0.1:8000`。数据默认保存到 `data/checkup.db`，可用环境变量 `CHECKUP_DB_PATH` 覆盖；接口文档在 `http://127.0.0.1:8000/api/docs`。
+
+```powershell
+.venv\Scripts\python.exe -m pytest
+```
+
+原有静态原型仍可直接双击打开：`prototype/index.html`、`prototype/checkup.html`、`prototype/app.html`。
 
 ## 重要说明
 
