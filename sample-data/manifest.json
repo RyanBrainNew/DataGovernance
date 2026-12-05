@@ -1,0 +1,238 @@
+{
+  "project": "医院数据治理体检演示数据包",
+  "disclaimer": "全部为合成数据，不含真实患者信息。",
+  "database": "hospital_demo.db",
+  "tables": {
+    "patient_master": {
+      "csv": "csv/patient_master.csv",
+      "rows": 20,
+      "columns": [
+        "patient_id",
+        "empi_id",
+        "name",
+        "id_card",
+        "phone",
+        "gender",
+        "birth_date",
+        "address",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "visit": {
+      "csv": "csv/visit.csv",
+      "rows": 25,
+      "columns": [
+        "visit_id",
+        "patient_id",
+        "visit_type",
+        "admit_date",
+        "discharge_date",
+        "dept_code",
+        "dept_name",
+        "attending_doctor",
+        "diagnosis_code",
+        "diagnosis_name"
+      ]
+    },
+    "progress_note": {
+      "csv": "csv/progress_note.csv",
+      "rows": 15,
+      "columns": [
+        "note_id",
+        "visit_id",
+        "patient_id",
+        "record_time",
+        "record_type",
+        "chief_complaint",
+        "present_illness",
+        "past_history",
+        "physical_exam",
+        "diagnosis",
+        "treatment",
+        "doctor_name",
+        "dept_name"
+      ]
+    },
+    "lab_result": {
+      "csv": "csv/lab_result.csv",
+      "rows": 30,
+      "columns": [
+        "report_id",
+        "patient_id",
+        "visit_id",
+        "item_code",
+        "item_name",
+        "result_value",
+        "unit",
+        "reference_range",
+        "report_time"
+      ]
+    },
+    "hdr_diagnosis": {
+      "csv": "csv/hdr_diagnosis.csv",
+      "rows": 20,
+      "columns": [
+        "patient_id",
+        "visit_id",
+        "diagnosis_type",
+        "diagnosis_code",
+        "diagnosis_name",
+        "admit_condition",
+        "diagnosis_order",
+        "doctor_name"
+      ]
+    },
+    "billing_settlement": {
+      "csv": "csv/billing_settlement.csv",
+      "rows": 15,
+      "columns": [
+        "settlement_id",
+        "patient_id",
+        "visit_id",
+        "drg_code",
+        "total_cost",
+        "insurance_pay",
+        "self_pay",
+        "admit_date",
+        "discharge_date"
+      ]
+    },
+    "billing_fee_detail": {
+      "csv": "csv/billing_fee_detail.csv",
+      "rows": 45,
+      "columns": [
+        "settlement_id",
+        "item_code",
+        "item_name",
+        "amount"
+      ]
+    },
+    "path_report": {
+      "csv": "csv/path_report.csv",
+      "rows": 12,
+      "columns": [
+        "report_id",
+        "patient_id",
+        "visit_id",
+        "specimen",
+        "pathology_type",
+        "tumor_size",
+        "tnm",
+        "ihc",
+        "report_text",
+        "report_time"
+      ]
+    },
+    "followup_visit": {
+      "csv": "csv/followup_visit.csv",
+      "rows": 15,
+      "columns": [
+        "followup_id",
+        "patient_id",
+        "planned_date",
+        "followup_date",
+        "ecog",
+        "recurrence",
+        "treatment",
+        "image_result",
+        "followup_status",
+        "lost_reason"
+      ]
+    },
+    "surgery_anesthesia": {
+      "csv": "csv/surgery_anesthesia.csv",
+      "rows": 12,
+      "columns": [
+        "surgery_id",
+        "patient_id",
+        "visit_id",
+        "operation_code",
+        "operation_name",
+        "operation_start",
+        "operation_end",
+        "anesthesia_type",
+        "asa_score",
+        "surgeon"
+      ]
+    },
+    "drug_order": {
+      "csv": "csv/drug_order.csv",
+      "rows": 15,
+      "columns": [
+        "order_id",
+        "patient_id",
+        "visit_id",
+        "drug_code",
+        "drug_name",
+        "generic_name",
+        "dose",
+        "dose_unit",
+        "route",
+        "start_time"
+      ]
+    }
+  },
+  "injected_issues": [
+    {
+      "id": "duplicate_patient",
+      "table": "patient_master",
+      "description": "P0001/P0002 同一身份证号，患者主索引重复",
+      "expected_rule": "患者主索引重复"
+    },
+    {
+      "id": "invalid_dates",
+      "table": "visit",
+      "description": "V00002 出院日期早于入院日期；V00003 出院日期为空",
+      "expected_rule": "入院日期晚于出院日期"
+    },
+    {
+      "id": "missing_diagnosis",
+      "table": "hdr_diagnosis",
+      "description": "部分记录主要诊断编码为空",
+      "expected_rule": "主要诊断编码缺失"
+    },
+    {
+      "id": "invalid_icd",
+      "table": "hdr_diagnosis",
+      "description": "C34 编码过短，不是完整 ICD-10 编码",
+      "expected_rule": "ICD 编码格式异常"
+    },
+    {
+      "id": "unit_inconsistent",
+      "table": "lab_result",
+      "description": "WBC/HGB/CREA 同时存在不同单位",
+      "expected_rule": "检验单位不一致"
+    },
+    {
+      "id": "missing_tnm",
+      "table": "path_report",
+      "description": "部分病理报告 TNM 为空，原文有淋巴结信息",
+      "expected_rule": "病理 TNM 分期缺失"
+    },
+    {
+      "id": "billing_mismatch",
+      "table": "billing_settlement/billing_fee_detail",
+      "description": "S00003/S00009 总费用与明细汇总不一致",
+      "expected_rule": "医保总费用与明细不一致"
+    },
+    {
+      "id": "followup_missing",
+      "table": "followup_visit",
+      "description": "部分随访日期为空，状态仍为进行中",
+      "expected_rule": "随访日期缺失/失访未标记"
+    },
+    {
+      "id": "surgery_time",
+      "table": "surgery_anesthesia",
+      "description": "部分手术开始/结束时间为空或倒挂",
+      "expected_rule": "手术记录时间空洞"
+    },
+    {
+      "id": "drug_alias",
+      "table": "drug_order",
+      "description": "立普妥与阿托伐他汀钙片混用，剂量单位 mg/g 混用",
+      "expected_rule": "药品名称/剂量单位未归一"
+    }
+  ]
+}

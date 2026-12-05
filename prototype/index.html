@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>澄源 · 医疗数据治理产品方向</title>
+  <meta name="description" content="从高质量数据集转向医疗数据治理的产品方向草案：先治理，再智能。">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/brief.css">
+</head>
+<body>
+  <header class="brief-header brief-shell">
+    <a class="brand-lockup" href="index.html" aria-label="澄源首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 10.5 16 4l12 6.5-12 6.5L4 10.5Z" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 16.5 16 23l12-6.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 22.5 16 29l12-6.5" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+      </svg>
+      <span class="brand-name">澄源</span>
+      <span class="brand-sub">医疗数据治理</span>
+    </a>
+    <nav class="brief-nav" aria-label="页面导航">
+      <a href="#gap">判断</a>
+      <a href="#wedge">路径</a>
+      <a href="#arch">架构</a>
+      <a href="#learn">参考</a>
+    </nav>
+    <a class="btn btn-primary" href="checkup.html">
+      看体检交付版
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <path d="M3 7h8M8 4l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </a>
+  </header>
+
+  <main>
+    <section class="brief-hero brief-shell">
+      <div>
+        <p class="hero-kicker">产品方向草案 · v0.1</p>
+        <h1 class="hero-title">先治理，<br><em>再智能。</em></h1>
+        <p class="hero-lede">高质量数据集不是起点，是数据治理的结果。与其继续卖“AI 就绪的数据集”，不如先帮医院把数据变成可信、可用、可合规服务的资产。</p>
+        <div class="hero-meta">
+          <span>面向三甲 / 区县龙头医院</span>
+          <span>数据治理 · 数据体检 · 规则包</span>
+          <span>演示数据，不涉真实患者</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="checkup.html">看体检包交付版</a>
+          <a class="btn btn-ghost" href="app.html#/overview">看完整平台原型</a>
+        </div>
+      </div>
+
+      <aside class="maturity-card" aria-label="医院数据成熟度阶梯">
+        <div class="maturity-head">
+          <h2>医院数据成熟度</h2>
+          <span>大多数客户在这里</span>
+        </div>
+        <div class="ladder">
+          <div class="ladder-row">
+            <span class="ladder-level">L4</span>
+            <div><div class="ladder-name">数据智能</div><div class="ladder-desc">科研队列、大模型、临床决策</div></div>
+            <span class="ladder-state quiet">远期</span>
+          </div>
+          <div class="ladder-row">
+            <span class="ladder-level">L3</span>
+            <div><div class="ladder-name">数据资产</div><div class="ladder-desc">资产目录、专病数据集、指标</div></div>
+            <span class="ladder-state quiet">我们原来卖这里</span>
+          </div>
+          <div class="ladder-row is-current">
+            <span class="ladder-level">L2</span>
+            <div><div class="ladder-name">数据治理</div><div class="ladder-desc">标准、质量、主数据、安全、合规</div></div>
+            <span class="ladder-state">现在卖这里</span>
+          </div>
+          <div class="ladder-row">
+            <span class="ladder-level">L1</span>
+            <div><div class="ladder-name">数据集成</div><div class="ladder-desc">ODS、集成平台、数据中心</div></div>
+            <span class="ladder-state quiet">客户现状</span>
+          </div>
+          <div class="ladder-row">
+            <span class="ladder-level">L0</span>
+            <div><div class="ladder-name">系统建设</div><div class="ladder-desc">HIS、EMR、LIS、PACS</div></div>
+            <span class="ladder-state quiet">已完成</span>
+          </div>
+        </div>
+        <div class="ladder-note">
+          <strong>错位</strong>
+          <span>客户还在 L1–L2，我们讲 L3 的数据集，必然“听不懂、没预算、没负责人”。</span>
+        </div>
+      </aside>
+    </section>
+
+    <section class="brief-section brief-shell" id="gap">
+      <div class="section-head">
+        <div>
+          <p class="section-index">01 / 问题</p>
+          <h2 class="section-title">不是客户不需要，<br>是购买阶段不对。</h2>
+        </div>
+        <p class="section-lede">医院愿意为“看清家底、修好数据、控住风险”付费，但很难为“高质量数据集”单独立项。把治理做成入口，数据集才有落点。</p>
+      </div>
+      <div class="gap-grid">
+        <article class="gap-item">
+          <span class="label">客户现状</span>
+          <h3>系统建完了，<br>数据还没通。</h3>
+          <p>80–120 个业务系统，不同厂商、不同格式。接口改造一个 10–20 万，全院打通上百万，周期一年以上。</p>
+        </article>
+        <article class="gap-item is-accent">
+          <span class="label">真实商机</span>
+          <h3>先问治理，<br>再问数据。</h3>
+          <p>资产盘点、标准映射、质量规则、主数据、分类分级、脱敏审计。这些是数改阶段的具体预算科目。</p>
+        </article>
+        <article class="gap-item">
+          <span class="label">我们的旧叙事</span>
+          <h3>高质量数据集，<br>是智改阶段。</h3>
+          <p>客户连数据标准和质量都没跑通，直接卖 AI-ready 数据集，销售周期长、转化低、交付难验收。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="brief-section brief-shell" id="wedge">
+      <div class="section-head">
+        <div>
+          <p class="section-index">02 / 路径</p>
+          <h2 class="section-title">用三个楔子，<br>把治理卖成结果。</h2>
+        </div>
+        <p class="section-lede">不要一上来卖大平台。先用低承诺的体检建立信任，再用一个规则包证明价值，最后把平台和数据集变成持续服务。</p>
+      </div>
+      <div class="wedge">
+        <article class="wedge-card">
+          <div class="wedge-time">2 周</div>
+          <h3>数据体检</h3>
+          <p>接入 3–5 个核心系统，扫描元数据、抽样质量、识别敏感字段，给出资产地图和治理优先级。</p>
+          <div class="wedge-deliver">交付：资产地图 · 质量报告 · 合规风险清单 · 治理建议书</div>
+        </article>
+        <article class="wedge-card">
+          <div class="wedge-time">4–6 周</div>
+          <h3>规则包</h3>
+          <p>选一个离钱近的场景，把 10–20 条规则做成可复用产品：病案首页/医保结算，或检验检查。</p>
+          <div class="wedge-deliver">交付：规则库 · 问题清单 · 整改建议 · 复核报告</div>
+        </article>
+        <article class="wedge-card">
+          <div class="wedge-time">8–12 周</div>
+          <h3>平台与数据集服务</h3>
+          <p>在 2–3 家医院验证后，把连接器、目录、质量、规则包产品化，再向专病数据集延伸。</p>
+          <div class="wedge-deliver">交付：治理平台 · 数据集 v1.0 · 数据说明书 · 服务目录</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="brief-section brief-shell" id="arch">
+      <div class="section-head">
+        <div>
+          <p class="section-index">03 / 产品</p>
+          <h2 class="section-title">不是又一个数据集平台，<br>是数据治理操作系统。</h2>
+        </div>
+        <p class="section-lede">六层架构，核心差异在中层：治理过程可见、质量问题可闭环、合规门禁可执行。数据集只是最上面的一层产出。</p>
+      </div>
+      <div class="arch" aria-label="产品架构">
+        <div class="arch-layer"><span class="arch-label">场景层</span><span class="arch-items">专病科研 · 指标上报 · 医保质控 · 医院管理 · AI 数据集</span></div>
+        <div class="arch-layer"><span class="arch-label">服务层</span><span class="arch-items">数据集工坊 · 队列构建 · API · 沙箱 · 版本 · 数据字典</span></div>
+        <div class="arch-layer"><span class="arch-label">语义层</span><span class="arch-items">病历结构化 · 实体关系 · 术语归一 · 指标抽取 · OMOP / FHIR</span></div>
+        <div class="arch-layer"><span class="arch-label">治理层</span><span class="arch-items">资产目录 · 标准映射 · 质量规则 · 问题工单 · 血缘</span></div>
+        <div class="arch-layer"><span class="arch-label">合规层</span><span class="arch-items">分类分级 · 敏感识别 · 脱敏 · 授权 · 审计 · 出境</span></div>
+        <div class="arch-layer"><span class="arch-label">接入层</span><span class="arch-items">数据库 · API · 文件 · DICOM · HL7 · OCR Agent</span></div>
+      </div>
+    </section>
+
+    <section class="brief-section brief-shell" id="learn">
+      <div class="section-head">
+        <div>
+          <p class="section-index">04 / 参考</p>
+          <h2 class="section-title">从颐邦学路径，<br>不学话术。</h2>
+        </div>
+        <p class="section-lede">它用医院数据中心项目进场，再用科研、上报、管理助手放大；真正值得学的是这条阶梯，而不是“3 天 / 99.99%”的营销数字。</p>
+      </div>
+      <div class="learn-grid">
+        <article class="learn-item">
+          <h3>用平台项目进场</h3>
+          <p>山东省二院数据中心一期 598 万、二期 378 万。先拿到数据入口，才有后面的治理、队列和数据集。</p>
+        </article>
+        <article class="learn-item">
+          <h3>用场景模块放大</h3>
+          <p>千佛山 AI 临床数据平台 118 万、章丘全学科科研平台 59 万。平台是底座，场景才是预算。</p>
+        </article>
+        <article class="learn-item">
+          <h3>用学术与政策背书</h3>
+          <p>院士团队、医学会合资、国家项目、负面清单。医疗 ToB 的信任成本，比技术门槛更高。</p>
+        </article>
+      </div>
+      <div class="not-copy">
+        <strong>不学的部分</strong>
+        <p>不复刻对方界面与素材；不承诺未验证的准确率；不做没有合规依据的屏幕抓取；不把“院士/国家项目”当自己的背书。我们复刻业务闭环，界面和实现原创。</p>
+      </div>
+    </section>
+
+    <section class="brief-section brief-shell">
+      <div class="section-head">
+        <div>
+          <p class="section-index">05 / 边界</p>
+          <h2 class="section-title">早期只做一件小事，<br>但要做穿。</h2>
+        </div>
+        <p class="section-lede">产品边界决定交付毛利。以下是我们建议的“做 / 不做”，也是原型只覆盖的范围。</p>
+      </div>
+      <div class="do-grid">
+        <div class="do-col">
+          <h3>我们做</h3>
+          <ul>
+            <li>数据资产盘点与元数据扫描</li>
+            <li>医疗标准映射与质量规则</li>
+            <li>问题工单、整改、复核、审计</li>
+            <li>分类分级、脱敏、授权、合规报告</li>
+            <li>纯软件连接器与离线部署</li>
+            <li>可复用规则包（病案 / 检验 / 合规）</li>
+            <li>开放标准：ICD / LOINC / OMOP / FHIR</li>
+          </ul>
+        </div>
+        <div class="do-col is-not">
+          <h3>我们不做</h3>
+          <ul>
+            <li>HIS / EMR 替代</li>
+            <li>通用数据中台</li>
+            <li>临床决策系统</li>
+            <li>万能医疗大模型</li>
+            <li>边缘采集盒 / 一体机</li>
+            <li>没有验证过的“3 天 / 99.99%”</li>
+            <li>侵权或不合规的屏幕抓取</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band brief-shell">
+      <div>
+        <h2>先看交付版，再判断方向。</h2>
+        <p>体检包交付版覆盖：项目启动 · 数据接入 · 自动扫描 · 问题分析 · 报告交付。完整平台原型保留治理驾驶舱、资产目录、质量中心、数据集工坊和专病工作台。</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn btn-primary" href="checkup.html">进入体检交付版</a>
+        <a class="btn btn-ghost" href="app.html#/overview">完整平台原型</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="brief-footer brief-shell">
+    <p>澄源为工作名。页面中的医院、患者、指标、金额均为演示数据，不涉及真实病例。竞品信息来自公开官网、汇报材料与招投标页面，未做独立审计。</p>
+    <p>产品方向草案 · 2026.12</p>
+  </footer>
+</body>
+</html>

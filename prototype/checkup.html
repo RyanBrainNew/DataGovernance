@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>澄源 · 医院数据治理体检（交付版演示）</title>
+  <meta name="description" content="医院数据治理体检包的交付控制台演示：项目启动、数据接入、自动扫描、问题分析、报告交付。">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/checkup.css">
+</head>
+<body class="checkup-page">
+  <header class="checkup-topbar no-print">
+    <a class="checkup-brand" href="index.html" aria-label="返回产品方向简报">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 10.5 16 4l12 6.5-12 6.5L4 10.5Z" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 16.5 16 23l12-6.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 22.5 16 29l12-6.5" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+      </svg>
+      <span>
+        <span class="checkup-brand-name">澄源</span>
+        <span class="checkup-brand-sub">数据治理体检</span>
+      </span>
+    </a>
+    <div class="checkup-project">
+      <strong>鲁中医科大学附属医院</strong>
+      <span>数据治理体检 · 2026-12-08 至 2026-12-19</span>
+    </div>
+    <div class="checkup-actions">
+      <span class="demo-pill">演示数据</span>
+      <span class="checkup-day">Day 3 / 10</span>
+      <a class="btn btn-secondary btn-sm" href="app.html#/overview">返回平台原型</a>
+      <button class="btn btn-primary btn-sm" data-action="open-sample-pack">合成数据包</button>
+    </div>
+  </header>
+
+  <div class="checkup-layout">
+    <aside class="checkup-rail no-print" aria-label="体检流程">
+      <div class="rail-project">
+        <div class="rail-project-label">当前项目</div>
+        <div class="rail-project-name">鲁中医科大学附属医院</div>
+        <div class="rail-project-meta">2,200 床 · 三甲 · 5 个系统</div>
+      </div>
+      <nav class="stage-nav" id="stageNav"></nav>
+      <div class="rail-foot">
+        <div class="rail-progress"><span>交付清单</span><strong>7 / 12</strong></div>
+        <div class="bar-track"><div class="bar-fill" style="width:58%"></div></div>
+        <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" data-action="open-data-library">数据源参考库</button>
+      </div>
+    </aside>
+
+    <main class="checkup-main" id="checkupView"></main>
+    <aside class="checkup-aside no-print" id="checkupAside"></aside>
+  </div>
+
+  <div id="drawerRoot"></div>
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  <script src="assets/checkup.js"></script>
+</body>
+</html>
