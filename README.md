@@ -22,6 +22,7 @@
 - 合成医院数据包：`sample-data/README.md`
 - 公开资料索引：`research/sources.md`
 - 项目工作区实现说明：`docs/08-workspace-v0.md`
+- AI-native 接入与 MCP：`docs/09-ai-native-mcp.md`
 
 ## 运行体检工作区（v0.1）
 
@@ -46,6 +47,24 @@ uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 ```
 
 原有静态原型仍可直接双击打开：`prototype/index.html`、`prototype/checkup.html`、`prototype/app.html`。
+
+AI-native 接入原型：`prototype/agent.html`（对话 + 画布 + 工具轨迹）。
+
+## MCP
+
+把体检项目能力暴露给 Claude Desktop、Codex、Cursor 或院内助手：
+
+```powershell
+.venv\Scripts\python.exe -m app.mcp_server
+```
+
+本机 HTTP 模式：
+
+```powershell
+.venv\Scripts\python.exe -m app.mcp_server --http --port 8766
+```
+
+工具、资源和客户端配置见 `docs/09-ai-native-mcp.md`。
 
 ## 重要说明
 

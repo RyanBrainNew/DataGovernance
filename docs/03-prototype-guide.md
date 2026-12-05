@@ -16,6 +16,7 @@
 
 - 体检包交付版：`prototype/checkup.html`
 - 完整平台原型：`prototype/app.html`
+- AI-native 接入原型：`prototype/agent.html`
 
 如果浏览器对本地文件有限制，也可以在仓库根目录启动一个静态服务：
 
@@ -32,6 +33,7 @@ python -m http.server 8000 -d prototype
 3. **数据源参考库**：在体检交付版点击“数据源参考库”，看 18 个常见医院系统的数据内容、接入方式和体检重点。
 4. **合成数据包**：点击“合成数据包”，看 `sample-data/` 里的 SQLite/CSV、预置问题和验证 SQL。
 5. **完整平台原型**：打开 `prototype/app.html`，看治理驾驶舱、资产目录、质量中心、数据集工坊和专病工作台，理解“体检之后平台长什么样”。
+6. **AI-native 接入**：打开 `prototype/agent.html`，看“对话表达意图 → 工具调用 → 人工确认 → 画布生成对象”的三栏结构，以及 MCP 工具轨迹。
 
 ## 3. 页面地图
 

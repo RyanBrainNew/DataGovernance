@@ -19,6 +19,7 @@ const ICONS = {
   edit: '<path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/><path d="M14 6l3 3"/>',
   archive: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8"/><path d="M10 12h4"/>',
   play: '<path d="m8 5 11 7-11 7V5Z"/>',
+  spark: '<path d="m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z"/><path d="m18 16 .7 2.3L21 19l-2.3.7L18 22l-.7-2.3L15 19l2.3-.7L18 16Z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
@@ -483,6 +484,7 @@ function renderDetailPage() {
       </div>
       <div class="ws-head-actions">
         ${canEdit ? `<button class="btn btn-secondary" data-action="edit-project">${icon("edit", 14)}编辑范围</button>` : ""}
+        ${project.status !== "archived" ? `<a class="btn btn-secondary" href="/prototype/agent.html" target="_blank" rel="noopener">${icon("spark", 14)}AI 接入</a>` : ""}
         ${project.can_activate ? `<button class="btn btn-primary" data-action="activate-project" data-testid="activate-project">${icon("play", 14)}启动项目</button>` : ""}
         ${project.status !== "archived" ? `<button class="btn btn-ghost" data-action="archive-project">${icon("archive", 14)}归档</button>` : ""}
       </div>

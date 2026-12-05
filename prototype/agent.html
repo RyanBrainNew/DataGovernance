@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>澄源 · 接入助手（AI-native 原型）</title>
+  <meta name="description" content="对话式多源接入原型：意图、工具调用、确认门禁和结果画布。">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="agent-page">
+  <header class="agent-topbar">
+    <a class="agent-brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 10.5 16 4l12 6.5-12 6.5L4 10.5Z" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 16.5 16 23l12-6.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 22.5 16 29l12-6.5" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+      </svg>
+      <span class="agent-brand-name">澄源</span>
+      <span class="agent-brand-sub">接入助手</span>
+    </a>
+    <div class="agent-context">
+      <span class="agent-context-dot"></span>
+      <strong id="contextTitle">新接入</strong>
+      <span id="contextMeta">等待描述医院与数据源</span>
+    </div>
+    <div class="agent-actions">
+      <span class="demo-pill">MCP 交互原型</span>
+      <button class="btn btn-secondary btn-sm" data-action="replay">重播</button>
+      <a class="btn btn-secondary btn-sm" href="checkup.html">返回交付版</a>
+    </div>
+  </header>
+
+  <main class="agent-shell">
+    <section class="agent-chat" aria-label="接入对话">
+      <div class="agent-chat-head">
+        <div>
+          <h1>接入对话</h1>
+          <p>说清楚医院、系统和数据在哪，剩下的由工具完成。</p>
+        </div>
+        <span class="agent-mode"><span></span>脚本演示</span>
+      </div>
+      <div class="chat-scroll" id="chatScroll"></div>
+      <div class="composer">
+        <div class="composer-chips" id="quickChips"></div>
+        <form class="composer-form" id="chatForm">
+          <textarea id="chatInput" rows="1" placeholder="例如：平阴县人民医院，二甲，HIS/EMR/LIS 有脱敏 CSV，病案和医保走 SFTP…" aria-label="描述接入需求"></textarea>
+          <button class="composer-send" type="submit" aria-label="发送">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>
+          </button>
+        </form>
+        <p class="composer-note">原型只演示交互与工具契约，不调用真实模型；真实产品由 Claude / Codex / 院内模型通过 MCP 驱动。</p>
+      </div>
+    </section>
+
+    <section class="agent-canvas" aria-label="接入结果画布">
+      <div class="canvas-head">
+        <div class="canvas-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>
+          工作区画布
+        </div>
+        <span class="canvas-status" id="canvasStatus">等待接入意图</span>
+      </div>
+      <div class="canvas-body" id="canvasBody"></div>
+    </section>
+
+    <aside class="agent-trace" aria-label="Agent 工具轨迹">
+      <div class="trace-head">
+        <div>
+          <h2>Agent 轨迹</h2>
+          <p>每次工具调用都可复核</p>
+        </div>
+        <span class="trace-count" id="traceCount">0 次</span>
+      </div>
+      <div class="trace-list" id="traceList">
+        <div class="trace-empty">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/></svg>
+          <p>还没有工具调用。发送接入描述后，这里会显示读取、写入和确认记录。</p>
+        </div>
+      </div>
+      <div class="trace-foot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-3Z"/></svg>
+        写入工具需要人工确认；actor 与参数会写入审计。
+      </div>
+    </aside>
+  </main>
+
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  <script src="assets/agent.js"></script>
+</body>
+</html>
