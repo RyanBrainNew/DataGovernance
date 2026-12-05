@@ -44,7 +44,11 @@ SQLite / 后续 PostgreSQL
 
 应用后：
 
-1. MySQL 执行 `sql/checkup-menu.sql`。
+1. 启动 PostgreSQL + Redis 并初始化（首次会导入芋道 PG 脚本和体检菜单）：
+   ```powershell
+   .\integrations\yudao\dev\up.ps1
+   ```
+   本地默认：`ruoyi-vue-pro` / `yudao` / `yudao123`，Redis 无密码。
 2. 启动 FastAPI：
    ```powershell
    $env:CHECKUP_INTERNAL_TOKEN='dev-checkup-token'
@@ -52,7 +56,8 @@ SQLite / 后续 PostgreSQL
    ```
 3. 启动芋道后端（需要 Java 17 + Maven）：
    ```powershell
-   mvn -pl yudao-server -am spring-boot:run
+   mvn -pl yudao-server -am -DskipTests package
+   java -jar yudao-server\target\yudao-server.jar --spring.profiles.active=local
    ```
 4. 启动前端：
    ```powershell
@@ -62,6 +67,21 @@ SQLite / 后续 PostgreSQL
    ```
 
 默认地址：前端 `http://localhost:80`，后端 `http://localhost:48080`，FastAPI `http://127.0.0.1:8000`。
+
+`apply.ps1` 会把 `application-local.yaml` 的 master/slave 数据源从 MySQL 切到 PostgreSQL，并补 PostgreSQL runtime 驱动。PG 下 Druid 的 PreparedStatement 缓存会出现 `statement has been closed` 的间歇错误，因此本地数据源改用 HikariCP；MySQL 版菜单 SQL 保留在 `sql/checkup-menu.sql`，PostgreSQL 版为 `sql/checkup-menu-pg.sql`。
+
+## 已验证
+
+- Docker PostgreSQL 16 + Redis 7 启动、芋道 PG 初始化脚本导入成功。
+- 芋道 `admin/admin123` 连续 10 次登录成功。
+- 芋道登录 → `/admin-api/checkup/project/**` → FastAPI → SQLite 全链路通过。
+- Vue 页面完成“列表 → 新建 → 详情 → 启动”，审计 actor 记录为 `芋道源码#1`。
+
+浏览器冒烟：
+
+```powershell
+.venv\Scripts\python.exe research\tools\smoke_yudao.py
+```
 
 ## 鉴权与租户
 

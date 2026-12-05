@@ -1,0 +1,38 @@
+-- 数据治理体检菜单与权限（PostgreSQL）
+-- 适用：芋道 ruoyi-vue-pro 2026.10-SNAPSHOT / PostgreSQL
+-- 菜单 ID 使用 910000–910004，避免与现有自增区间冲突。
+
+INSERT INTO system_menu
+(id, name, permission, type, sort, parent_id, path, icon, component,
+ component_name, status, visible, keep_alive, always_show,
+ creator, create_time, updater, update_time, deleted)
+VALUES
+(910000, '数据治理体检', '', 1, 35, 0, '/checkup', 'ep:data-analysis', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910001, '体检项目', 'checkup:project:query', 2, 1, 910000, 'project', 'ep:document-checked',
+ 'checkup/project/index', 'CheckupProject', 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910002, '项目创建', 'checkup:project:create', 3, 1, 910001, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910003, '项目修改', 'checkup:project:update', 3, 2, 910001, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910004, '项目启动归档', 'checkup:project:manage', 3, 3, 910001, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0)
+ON CONFLICT (id) DO NOTHING;
+
+-- PostgreSQL 的 system_role_menu.id 由应用雪花算法生成，SQL 初始化时手动补齐。
+WITH grants AS (
+    SELECT r.role_id,
+           m.id AS menu_id,
+           (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
+               + ROW_NUMBER() OVER (ORDER BY r.role_id, m.id) AS new_id
+    FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
+    JOIN system_menu m ON m.id BETWEEN 910000 AND 910004
+    WHERE NOT EXISTS (
+        SELECT 1 FROM system_role_menu rm
+        WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1
+    )
+)
+INSERT INTO system_role_menu
+(id, role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT new_id, role_id, menu_id, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0, 1
+FROM grants;

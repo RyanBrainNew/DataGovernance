@@ -61,6 +61,43 @@ if ($serverText -notmatch '<artifactId>yudao-module-checkup</artifactId>') {
     Write-Host '已添加 yudao-module-checkup 到 yudao-server 依赖'
 }
 
+if ($serverText -notmatch '<artifactId>postgresql</artifactId>') {
+    $pgDependency = @'
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+'@
+    $serverText = $serverText.Replace('    </dependencies>', $pgDependency)
+    Set-Content -LiteralPath $serverPom -Value $serverText -Encoding utf8NoBOM -NoNewline
+    Write-Host '已添加 PostgreSQL runtime 驱动到 yudao-server'
+}
+
+# 3.1 本地数据源切到 PostgreSQL
+$appLocal = Join-Path $YudaoRoot 'yudao-server\src\main\resources\application-local.yaml'
+$appLocalText = Get-Content -LiteralPath $appLocal -Raw -Encoding UTF8
+$appLocalText = $appLocalText -replace (
+    '(?m)^(\s+)url: jdbc:mysql://127\.0\.0\.1:3306/ruoyi-vue-pro[^\r\n]*$',
+    '$1url: jdbc:postgresql://127.0.0.1:5432/ruoyi-vue-pro # PostgreSQL 连接（本地开发）'
+)
+$appLocalText = $appLocalText -replace '(?m)^(\s+)username: root\s*$', '$1username: yudao'
+$appLocalText = $appLocalText -replace '(?m)^(\s+)password: 123456\s*$', '$1password: yudao123'
+if ($appLocalText -notmatch 'HikariDataSource') {
+    $appLocalText = $appLocalText -replace (
+        '(?m)^(\s+)url: (jdbc:postgresql://127\.0\.0\.1:5432/ruoyi-vue-pro.*)$',
+        '$1type: com.zaxxer.hikari.HikariDataSource`n$1url: $2'
+    )
+    $appLocalText = $appLocalText.Replace('`n', "`n")
+}
+$appLocalText = $appLocalText.Replace(
+    'pool-prepared-statements: true # 是否开启 PreparedStatement 缓存',
+    'pool-prepared-statements: false # PostgreSQL 下关闭 PSCache'
+)
+Set-Content -LiteralPath $appLocal -Value $appLocalText -Encoding utf8NoBOM -NoNewline
+Write-Host '已将 application-local.yaml 切到 PostgreSQL'
+
 # 4. 复制前端 API 与页面
 $apiSource = Join-Path $PSScriptRoot 'frontend\src\api\checkup'
 $apiTarget = Join-Path $UiRoot 'src\api\checkup'
@@ -78,9 +115,9 @@ Copy-Item -LiteralPath $viewSource -Destination $viewTarget -Recurse -Force
 
 Write-Host ''
 Write-Host '完成。下一步：'
-Write-Host "1. 在 MySQL 执行: $PSScriptRoot\sql\checkup-menu.sql"
+Write-Host "1. 启动 PostgreSQL + Redis 并初始化: $PSScriptRoot\dev\up.ps1"
 Write-Host '2. 启动 FastAPI: .venv\Scripts\python.exe -m app.main'
-Write-Host '3. 启动芋道后端: mvn -pl yudao-server -am spring-boot:run'
+Write-Host '3. 启动芋道后端: mvn -pl yudao-server -am -DskipTests package; java -jar yudao-server\target\yudao-server.jar --spring.profiles.active=local'
 Write-Host "4. 启动前端: cd $UiRoot; pnpm dev"
 Write-Host ''
 Write-Host '可选环境变量：'

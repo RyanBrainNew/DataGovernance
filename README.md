@@ -74,9 +74,10 @@ AI-native 接入原型：`prototype/agent.html`（对话 + 画布 + 工具轨迹
 
 ```powershell
 .\integrations\yudao\apply.ps1
+.\integrations\yudao\dev\up.ps1
 ```
 
-脚本会把 Java 代理模块、Vue 页面和菜单权限应用到本机芋道源码。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
+`up.ps1` 用 Docker 启动 PostgreSQL 16 + Redis 7，并首次导入芋道 PG 脚本和体检菜单。`apply.ps1` 会把 Java 代理模块、Vue 页面、PostgreSQL 驱动和菜单权限应用到本机芋道源码。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
 
 ## 重要说明
 
