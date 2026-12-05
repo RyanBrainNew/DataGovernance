@@ -106,7 +106,7 @@ python -m http.server 8000 -d prototype
 
 ### 6.2 建议的第一个 MVP
 
-- 2 类连接器：SQL Server/MySQL/PostgreSQL、CSV/Excel/SFTP。
+- 2 类连接器：SQLite/MySQL/PostgreSQL、CSV/Excel/SFTP；SQL Server 在 v0.1 补。
 - 元数据扫描 + 字段画像 + 敏感字段识别。
 - 20 条通用质量规则。
 - 资产地图、质量问题清单、合规风险清单、一页纸治理建议。

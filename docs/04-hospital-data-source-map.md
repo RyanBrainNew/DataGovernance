@@ -304,12 +304,12 @@ LIS 是最适合做质量规则的域：结构化、项目明确、单位/参考
 
 不要做 18 个连接器。第一版只做：
 
-1. **关系型数据库**：SQL Server、MySQL、PostgreSQL；
+1. **关系型数据库**：SQLite（演示/测试）、MySQL、PostgreSQL；
 2. **文件**：CSV、Excel、SFTP 目录。
 
 第二阶段再加：
 
-3. Oracle、达梦、人大金仓；
+3. SQL Server、Oracle、达梦、人大金仓；
 4. HL7 v2 / FHIR；
 5. DICOM 索引；
 6. PDF/OCR。

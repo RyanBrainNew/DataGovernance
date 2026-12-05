@@ -16,6 +16,8 @@
 - 原型说明：`docs/03-prototype-guide.md`
 - 医院数据源地图：`docs/04-hospital-data-source-map.md`
 - 体检包交付手册：`docs/05-checkup-delivery-playbook.md`
+- 体检包 v0 PRD：`docs/06-prd-checkup-v0.md`
+- 规则目录 v0：`docs/07-rule-catalog-v0.md`
 - 合成医院数据包：`sample-data/README.md`
 - 公开资料索引：`research/sources.md`
 
