@@ -12,7 +12,16 @@ from app.catalog import (
     SYSTEMS,
 )
 from app.repository import ProjectRepository
-from app.schemas import ActivateRequest, ProjectCreate, ProjectUpdate
+from app.schemas import (
+    ActivateRequest,
+    ConfirmAssetsRequest,
+    ProjectCreate,
+    ProjectUpdate,
+    SourceCreate,
+    SourceMappingRequest,
+    SourcePreviewRequest,
+)
+from app.source_repository import SourceRepository
 
 
 router = APIRouter(prefix="/api")
@@ -20,6 +29,10 @@ router = APIRouter(prefix="/api")
 
 def get_repo(request: Request) -> ProjectRepository:
     return request.app.state.projects
+
+
+def get_source_repo(request: Request) -> SourceRepository:
+    return request.app.state.sources
 
 
 def get_actor(
@@ -128,4 +141,137 @@ def project_audit(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     return {"items": repo.audit_events(project_id, tenant_id)}
+
+
+@router.get("/projects/{project_id}/sources")
+def list_sources(
+    project_id: str,
+    q: str = Query(default="", max_length=80),
+    status: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    items, total = repo.list_sources(
+        project_id, q.strip(), status, limit, offset, tenant_id
+    )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.post("/projects/{project_id}/sources", status_code=201)
+def create_source(
+    project_id: str,
+    payload: SourceCreate,
+    repo: SourceRepository = Depends(get_source_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.create(project_id, payload, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/sources/{source_id}")
+def get_source(
+    project_id: str,
+    source_id: str,
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get_source(project_id, source_id, tenant_id)
+
+
+@router.post("/projects/{project_id}/sources/{source_id}/preview")
+def preview_source(
+    project_id: str,
+    source_id: str,
+    payload: SourcePreviewRequest,
+    repo: SourceRepository = Depends(get_source_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.preview(
+        project_id,
+        source_id,
+        payload.relative_path,
+        payload.sheet_name,
+        payload.limit,
+        actor,
+        tenant_id,
+    )
+
+
+@router.post("/projects/{project_id}/sources/{source_id}/mapping")
+def source_mapping(
+    project_id: str,
+    source_id: str,
+    payload: SourceMappingRequest,
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.mapping(
+        project_id, source_id, payload.relative_path, payload.sheet_name, tenant_id
+    )
+
+
+@router.post("/projects/{project_id}/sources/{source_id}/confirm")
+def confirm_source_assets(
+    project_id: str,
+    source_id: str,
+    payload: ConfirmAssetsRequest,
+    repo: SourceRepository = Depends(get_source_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.confirm(project_id, source_id, payload, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/sources/{source_id}/audit")
+def source_audit(
+    project_id: str,
+    source_id: str,
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return {"items": repo.source_audit(project_id, source_id, tenant_id)}
+
+
+@router.get("/projects/{project_id}/assets")
+def list_assets(
+    project_id: str,
+    q: str = Query(default="", max_length=80),
+    source_id: str = Query(default="", max_length=64),
+    domain: str = Query(default="", max_length=80),
+    sensitivity_level: str = Query(default="", max_length=20),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    items, total, stats = repo.list_assets(
+        project_id,
+        q.strip(),
+        source_id.strip(),
+        domain.strip(),
+        sensitivity_level.strip(),
+        limit,
+        offset,
+        tenant_id,
+    )
+    return {
+        "items": items,
+        "total": total,
+        "stats": stats,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/projects/{project_id}/assets/{asset_id}")
+def get_asset(
+    project_id: str,
+    asset_id: str,
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get_asset(project_id, asset_id, tenant_id)
 

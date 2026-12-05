@@ -86,6 +86,90 @@ public class CheckupServiceClient {
         return request(HttpMethod.POST, url("/api/projects/{id}/archive"), null, id);
     }
 
+    public JsonNode listSources(String projectId, String q, String status, Integer limit, Integer offset) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/projects/" + projectId + "/sources"))
+                .queryParam("limit", limit == null ? 50 : limit)
+                .queryParam("offset", offset == null ? 0 : offset);
+        if (StringUtils.hasText(q)) {
+            builder.queryParam("q", q);
+        }
+        if (StringUtils.hasText(status)) {
+            builder.queryParam("status", status);
+        }
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getSource(String projectId, String id) {
+        return request(HttpMethod.GET, url("/api/projects/" + projectId + "/sources/" + id), null);
+    }
+
+    public JsonNode createSource(String projectId, ObjectNode body) {
+        return request(HttpMethod.POST, url("/api/projects/" + projectId + "/sources"), body);
+    }
+
+    public JsonNode previewSource(String projectId, String sourceId, ObjectNode body) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/sources/" + sourceId + "/preview"),
+                body
+        );
+    }
+
+    public JsonNode suggestSourceMapping(String projectId, String sourceId, ObjectNode body) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/sources/" + sourceId + "/mapping"),
+                body
+        );
+    }
+
+    public JsonNode confirmSourceAssets(String projectId, String sourceId, ObjectNode body) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/sources/" + sourceId + "/confirm"),
+                body
+        );
+    }
+
+    public JsonNode getSourceAudit(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/sources/" + id + "/audit"),
+                null
+        );
+    }
+
+    public JsonNode listAssets(
+            String projectId, String q, String sourceId, String domain,
+            String sensitivityLevel, Integer limit, Integer offset) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/projects/" + projectId + "/assets"))
+                .queryParam("limit", limit == null ? 50 : limit)
+                .queryParam("offset", offset == null ? 0 : offset);
+        if (StringUtils.hasText(q)) {
+            builder.queryParam("q", q);
+        }
+        if (StringUtils.hasText(sourceId)) {
+            builder.queryParam("source_id", sourceId);
+        }
+        if (StringUtils.hasText(domain)) {
+            builder.queryParam("domain", domain);
+        }
+        if (StringUtils.hasText(sensitivityLevel)) {
+            builder.queryParam("sensitivity_level", sensitivityLevel);
+        }
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getAsset(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/assets/" + id),
+                null
+        );
+    }
+
     private JsonNode request(HttpMethod method, String rawUrl, Object body, Object... uriVariables) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

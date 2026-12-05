@@ -1,7 +1,7 @@
 # AI-native 接入与 MCP 能力
 
-> 状态：方向原型 + MCP v0 已落地  
-> 关联：#1 项目工作区、#2 数据接入、`prototype/agent.html`、`app/mcp_server.py`
+> 状态：方向原型 + MCP 项目/接入工具已落地
+> 关联：#1 项目工作区、#2 数据接入、#11 AI-native 编排、`prototype/agent.html`、`app/mcp_server.py`
 
 ## 1. 问题：现在是“表单驱动”，不是 AI-native
 
@@ -77,6 +77,12 @@ Claude Desktop 配置示例（路径换成自己的仓库）：
 | `activate_checkup_project` | 写 | 启动并冻结范围；有警告需 `acknowledge_warnings` |
 | `archive_checkup_project` | 写 | 归档，转为只读 |
 | `get_project_audit` | 读 | 审计事件倒序 |
+| `register_file_source` | 写 | 登记文件/目录/SFTP，只存元数据 |
+| `list_sources` / `get_source` | 读 | 数据源状态和错误 |
+| `preview_source` | 读 | 前 20 行脱敏预览，返回一次性令牌 |
+| `suggest_field_mapping` | 读 | 字段 → 医疗标准字段/业务域 |
+| `confirm_source_assets` | 写 | 用 `preview_token` 写入 Asset/Field |
+| `list_assets` / `get_asset` | 读 | 资产搜索和字段下钻 |
 
 资源：
 
@@ -88,9 +94,9 @@ Prompt：
 
 - `hospital-checkup-intake`：按“先问医院/问题/数据，再给范围建议，最后创建”的顺序引导对话。
 
-### 3.3 #2 要补的工具（MCP-first 设计）
+### 3.3 #2 已补的工具（MCP-first 实现）
 
-数据接入不要先做一套 REST，再“顺手”包一层 MCP。应该先定义工具契约，REST 和 UI 都复用同一服务：
+数据接入没有先做一套 REST 再“顺手”包 MCP。工具契约、REST 和芋道页面复用同一服务层：
 
 | 工具 | 类型 | 契约要点 |
 | --- | --- | --- |
@@ -99,6 +105,8 @@ Prompt：
 | `suggest_field_mapping` | 读 | 字段 → 医疗标准字段；返回置信度与待确认项 |
 | `confirm_source_assets` | 写 | 只把确认后的字段/类型写成 Asset/Field；写审计 |
 | `list_assets` / `get_asset` | 读 | 搜索、筛选、字段详情 |
+
+当前 `preview_source` 返回的 `preview_token` 已经是最小可用的服务端确认门禁：绑定项目、数据源、范围和过期时间，只能使用一次。完整的对话编排、确认 UI 和工具轨迹仍在 #11。
 
 ### 3.4 确认门禁
 
@@ -129,7 +137,7 @@ commit_create_project(confirmation_id) -> project
 | 阶段 | 内容 | 验证 |
 | --- | --- | --- |
 | M0（已完成） | 项目工作区 + 8 个 MCP 工具 + 对话接入原型 | `tests/test_mcp_server.py`、`smoke_agent.py` |
-| M1（#2） | 文件/SFTP 工具、预览、字段确认、资产查询 | 用 `sample-data/csv` 通过 MCP 导入 11 张表 |
+| M1（#2，已完成） | 文件/SFTP 工具、预览、字段确认、资产查询 | 用 `sample-data/csv` 通过 MCP 导入 11 张表 |
 | M2（#4/#5） | 扫描、问题、规则包工具 | 对话触发扫描，返回问题证据 |
 | M3（#7/#8） | 报告生成、只读报告页、交付确认 | 对话生成 3 页报告，客户只读查看 |
 | M4 | 内部助手里程碑：任意模型 + 工具确认 UI | 意图准确率、工具成功率、确认合规率 |

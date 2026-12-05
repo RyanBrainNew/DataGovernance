@@ -1,7 +1,7 @@
 # 医院数据治理体检包 v0 · PRD
 
 > 版本：v0.1  
-> 状态：待评审  
+> 状态：已确认
 > 日期：2026-12-05  
 > 产品：澄源 · 医院数据治理体检包  
 > 关联：`GLOSSARY.md`、`docs/adr/0001`–`0007`、`docs/05-checkup-delivery-playbook.md`、`docs/07-rule-catalog-v0.md`

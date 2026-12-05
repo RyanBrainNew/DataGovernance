@@ -13,6 +13,7 @@ from app.db import Database
 from app.errors import AppError
 from app.repository import ProjectRepository
 from app.schemas import FIELD_LABELS
+from app.source_repository import SourceRepository
 
 
 def create_app(
@@ -24,6 +25,7 @@ def create_app(
     database.migrate()
     app.state.db = database
     app.state.projects = ProjectRepository(database)
+    app.state.sources = SourceRepository(database)
     expected_token = config.internal_token() if internal_token is None else internal_token
 
     if expected_token:

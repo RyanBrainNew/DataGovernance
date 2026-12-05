@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -17,6 +18,27 @@ FIELD_LABELS = {
     "systems": "体检范围",
     "table_budget": "核心表数量",
     "notes": "备注",
+    "name": "名称",
+    "system": "所属系统",
+    "source_type": "数据源类型",
+    "path": "文件路径",
+    "sftp_host": "SFTP 主机",
+    "sftp_port": "SFTP 端口",
+    "sftp_username": "SFTP 用户名",
+    "credential_env": "凭证环境变量",
+    "private_key_path": "私钥路径",
+    "relative_path": "相对路径",
+    "sheet_name": "工作表",
+    "limit": "预览行数",
+    "preview_token": "预览确认令牌",
+    "assets": "资产列表",
+    "technical_name": "技术名称",
+    "business_name": "业务名称",
+    "domain": "业务域",
+    "row_count": "行数",
+    "fields": "字段列表",
+    "data_type": "数据类型",
+    "sensitivity_level": "敏感级别",
 }
 
 
@@ -108,4 +130,96 @@ class ProjectUpdate(BaseModel):
 
 class ActivateRequest(BaseModel):
     acknowledge_warnings: bool = False
+
+
+class SourceCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    system: str = Field(default="", max_length=20)
+    source_type: Literal["file", "directory", "sftp"]
+    path: str = Field(min_length=1, max_length=1024)
+    owner: str = Field(default="", max_length=40)
+    sftp_host: str = Field(default="", max_length=255)
+    sftp_port: int = Field(default=22, ge=1, le=65535)
+    sftp_username: str = Field(default="", max_length=120)
+    credential_env: str = Field(default="", max_length=120)
+    private_key_path: str = Field(default="", max_length=1024)
+
+    @field_validator(
+        "name", "system", "path", "owner", "sftp_host", "sftp_username",
+        "credential_env", "private_key_path", mode="before",
+    )
+    @classmethod
+    def strip_source_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_sftp(self):
+        if self.source_type == "sftp" and (not self.sftp_host or not self.sftp_username):
+            raise ValueError("SFTP 数据源需要填写主机和用户名")
+        return self
+
+
+class SourcePreviewRequest(BaseModel):
+    relative_path: str = Field(default="", max_length=512)
+    sheet_name: str = Field(default="", max_length=128)
+    limit: int = Field(default=20, ge=1, le=20)
+
+    @field_validator("relative_path", "sheet_name", mode="before")
+    @classmethod
+    def strip_preview_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class SourceMappingRequest(BaseModel):
+    relative_path: str = Field(default="", max_length=512)
+    sheet_name: str = Field(default="", max_length=128)
+
+    @field_validator("relative_path", "sheet_name", mode="before")
+    @classmethod
+    def strip_mapping_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class FieldConfirm(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    business_name: str = Field(default="", max_length=128)
+    data_type: Literal["text", "integer", "decimal", "date", "datetime", "boolean"] = "text"
+    nullable: bool = True
+    position: int = Field(default=0, ge=0, le=10000)
+    sensitivity_level: Literal["low", "medium", "high"] = "low"
+    null_rate: float = Field(default=0, ge=0, le=1)
+    distinct_count: int | None = Field(default=None, ge=0)
+    sample_masked: str = Field(default="", max_length=256)
+
+    @field_validator("name", "business_name", "sample_masked", mode="before")
+    @classmethod
+    def strip_field_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class AssetConfirm(BaseModel):
+    relative_path: str = Field(default="", max_length=512)
+    sheet_name: str = Field(default="", max_length=128)
+    technical_name: str = Field(min_length=1, max_length=128)
+    business_name: str = Field(min_length=1, max_length=128)
+    domain: str = Field(default="", max_length=80)
+    row_count: int = Field(default=0, ge=0)
+    fields: list[FieldConfirm] = Field(min_length=1, max_length=500)
+
+    @field_validator("relative_path", "sheet_name", "technical_name", "business_name", "domain", mode="before")
+    @classmethod
+    def strip_asset_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def unique_fields(self):
+        names = [field.name for field in self.fields]
+        if len(names) != len(set(names)):
+            raise ValueError("同一资产内字段名不能重复")
+        return self
+
+
+class ConfirmAssetsRequest(BaseModel):
+    preview_token: str = Field(min_length=16, max_length=128)
+    assets: list[AssetConfirm] = Field(min_length=1, max_length=200)
 

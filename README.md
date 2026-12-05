@@ -1,12 +1,13 @@
 # 医疗数据治理产品研究
 
-本仓库包含五部分内容：
+本仓库包含六部分内容：
 
 1. **颐邦科技竞品拆解**：基于公开官网、汇报材料和招投标信息，还原其产品矩阵、技术路线与商业路径。
 2. **产品方向草案**：从“高质量数据集工具链”转向“医疗数据治理平台”的定位、架构、MVP 与 90 天推进方案。
 3. **可点击产品原型**：一个面向医院数据治理的原创演示原型，用于验证信息架构和核心闭环。
 4. **可运行的体检工作区 v0.1**：项目创建、范围快照、状态流转和审计，FastAPI + SQLite 本地持久化。
 5. **芋道管理后台接入**：登录、RBAC、租户和菜单复用芋道，体检域作为独立 FastAPI 微服务接入。
+6. **数据接入与资产元数据 v0.1**：CSV/Excel/目录/SFTP 接入、脱敏预览、字段映射建议和资产确认。
 
 ## 快速入口
 
@@ -24,6 +25,7 @@
 - 公开资料索引：`research/sources.md`
 - 项目工作区实现说明：`docs/08-workspace-v0.md`
 - AI-native 接入与 MCP：`docs/09-ai-native-mcp.md`
+- 数据接入与资产 v0：`docs/10-source-access-v0.md`
 - 芋道接入说明：`integrations/yudao/README.md`
 
 ## 运行体检工作区（v0.1）
@@ -32,7 +34,7 @@
 
 ```powershell
 uv venv .venv
-uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt -r requirements-dev.txt
 .venv\Scripts\python.exe -m app.main
 ```
 
@@ -66,7 +68,7 @@ AI-native 接入原型：`prototype/agent.html`（对话 + 画布 + 工具轨迹
 .venv\Scripts\python.exe -m app.mcp_server --http --port 8766
 ```
 
-工具、资源和客户端配置见 `docs/09-ai-native-mcp.md`。
+当前共 16 个工具：项目工作区 8 个，文件/目录/SFTP 接入与资产 8 个。工具、资源和客户端配置见 `docs/09-ai-native-mcp.md`。
 
 ## 芋道后台
 
@@ -77,7 +79,7 @@ AI-native 接入原型：`prototype/agent.html`（对话 + 画布 + 工具轨迹
 .\integrations\yudao\dev\up.ps1
 ```
 
-`up.ps1` 用 Docker 启动 PostgreSQL 16 + Redis 7，并首次导入芋道 PG 脚本和体检菜单。`apply.ps1` 会把 Java 代理模块、Vue 页面、PostgreSQL 驱动和菜单权限应用到本机芋道源码。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
+`up.ps1` 用 Docker 启动 PostgreSQL 16 + Redis 7，并首次导入芋道 PG 脚本和体检菜单。`apply.ps1` 会把 Java 代理模块、Vue 页面、PostgreSQL 驱动和菜单权限应用到本机芋道源码。当前后台已有“体检项目”和“数据接入”两个页面。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
 
 ## 重要说明
 

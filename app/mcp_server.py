@@ -29,7 +29,13 @@ from app.catalog import (
 from app.db import Database
 from app.errors import AppError
 from app.repository import ProjectRepository
-from app.schemas import ProjectCreate, ProjectUpdate
+from app.schemas import (
+    ConfirmAssetsRequest,
+    ProjectCreate,
+    ProjectUpdate,
+    SourceCreate,
+)
+from app.source_repository import SourceRepository
 
 
 server = MCPServer(
@@ -41,6 +47,9 @@ server = MCPServer(
         "医院级别和范围阈值；再向用户收集医院名称、级别、负责人、起止日期、数据模式、"
         "系统范围和核心表数量。写入前必须复述将创建/修改的项目与范围，得到用户明确确认。"
         "如果范围超出 5 个系统、50–100 张表或 2 周，先解释影响，再让用户决定是否继续。"
+        "接入数据时先 register_file_source，再 preview_source 展示脱敏预览，"
+        "用 suggest_field_mapping 解释字段含义，得到用户明确确认后再 confirm_source_assets。"
+        "预览结果不能当作已落库；确认必须使用服务端返回的 preview_token。"
         "不要编造医院数据；不要替用户确认；不要绕过工具直接声称已创建。"
     ),
 )
@@ -48,6 +57,7 @@ server = MCPServer(
 _database = Database(config.db_path())
 _database.migrate()
 _repo = ProjectRepository(_database)
+_sources = SourceRepository(_database)
 
 
 def _guard(call):
@@ -78,8 +88,16 @@ def get_platform_manifest() -> dict:
             "收集医院、级别、负责人、周期、数据模式和系统范围",
             "创建 draft 项目并展示范围提示",
             "用户确认后 activate，范围冻结",
-            "后续接入数据源、扫描、问题分析和报告",
+            "register_file_source 登记文件/目录/SFTP，preview_source 脱敏预览",
+            "suggest_field_mapping 解释字段，用户确认后 confirm_source_assets",
+            "后续扫描、问题分析和报告",
         ],
+        "data_access": {
+            "source_types": ["file", "directory", "sftp"],
+            "preview_rows": 20,
+            "supported_files": [".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".xls"],
+            "encodings": ["utf-8", "utf-8-sig", "gb18030"],
+        },
     }
 
 
@@ -193,6 +211,159 @@ def get_project_audit(project_id: str) -> dict:
     return {"items": _guard(lambda: _repo.audit_events(project_id))}
 
 
+@server.tool(
+    description=(
+        "登记文件、目录或 SFTP 数据源。只保存访问方式和元数据，不保存密码或原始样例；"
+        "项目必须已启动。SFTP 密码通过 credential_env 指向环境变量。"
+    )
+)
+def register_file_source(
+    project_id: str,
+    name: str,
+    source_type: str,
+    path: str,
+    system: str = "",
+    owner: str = "",
+    sftp_host: str = "",
+    sftp_port: int = 22,
+    sftp_username: str = "",
+    credential_env: str = "",
+    private_key_path: str = "",
+    actor: str = "MCP Agent",
+) -> dict:
+    payload = _guard(
+        lambda: SourceCreate.model_validate(
+            {
+                "name": name,
+                "source_type": source_type,
+                "path": path,
+                "system": system,
+                "owner": owner,
+                "sftp_host": sftp_host,
+                "sftp_port": sftp_port,
+                "sftp_username": sftp_username,
+                "credential_env": credential_env,
+                "private_key_path": private_key_path,
+            }
+        )
+    )
+    return _guard(lambda: _sources.create(project_id, payload, actor))
+
+
+@server.tool(description="列出项目下的数据源、状态和已确认资产数量。")
+def list_sources(
+    project_id: str,
+    query: str = "",
+    status: str | None = None,
+    limit: int = 20,
+) -> dict:
+    items, total = _guard(
+        lambda: _sources.list_sources(
+            project_id, query.strip(), status, max(1, min(limit, 100)), 0
+        )
+    )
+    return {"items": items, "total": total}
+
+
+@server.tool(description="读取单个数据源的配置、状态和接入错误。")
+def get_source(project_id: str, source_id: str) -> dict:
+    return _guard(lambda: _sources.get_source(project_id, source_id))
+
+
+@server.tool(
+    description=(
+        "预览数据源前 20 行，返回编码、分隔符、字段类型和脱敏样例；"
+        "同时返回一次性 preview_token，供确认资产时使用。预览结果不落库。"
+    )
+)
+def preview_source(
+    project_id: str,
+    source_id: str,
+    relative_path: str = "",
+    sheet_name: str = "",
+    limit: int = 20,
+    actor: str = "MCP Agent",
+) -> dict:
+    return _guard(
+        lambda: _sources.preview(
+            project_id,
+            source_id,
+            relative_path.strip(),
+            sheet_name.strip(),
+            max(1, min(limit, 20)),
+            actor,
+        )
+    )
+
+
+@server.tool(
+    description=(
+        "根据字段名给出医疗标准字段、业务域、敏感级别和建议置信度；"
+        "只做建议，不落库，低置信度字段需要人工确认。"
+    )
+)
+def suggest_field_mapping(
+    project_id: str,
+    source_id: str,
+    relative_path: str = "",
+    sheet_name: str = "",
+) -> dict:
+    return _guard(
+        lambda: _sources.mapping(
+            project_id, source_id, relative_path.strip(), sheet_name.strip()
+        )
+    )
+
+
+@server.tool(
+    description=(
+        "把用户确认后的资产和字段写入项目。必须携带 preview_source 返回的 "
+        "preview_token；同一令牌只能使用一次。"
+    )
+)
+def confirm_source_assets(
+    project_id: str,
+    source_id: str,
+    preview_token: str,
+    assets: list[dict],
+    actor: str = "MCP Agent",
+) -> dict:
+    payload = _guard(
+        lambda: ConfirmAssetsRequest.model_validate(
+            {"preview_token": preview_token, "assets": assets}
+        )
+    )
+    return _guard(lambda: _sources.confirm(project_id, source_id, payload, actor))
+
+
+@server.tool(description="搜索项目资产，支持来源、业务域和敏感级别筛选。")
+def list_assets(
+    project_id: str,
+    query: str = "",
+    source_id: str = "",
+    domain: str = "",
+    sensitivity_level: str = "",
+    limit: int = 20,
+) -> dict:
+    items, total, stats = _guard(
+        lambda: _sources.list_assets(
+            project_id,
+            query.strip(),
+            source_id.strip(),
+            domain.strip(),
+            sensitivity_level.strip(),
+            max(1, min(limit, 100)),
+            0,
+        )
+    )
+    return {"items": items, "total": total, "stats": stats}
+
+
+@server.tool(description="读取单个资产的字段、类型、敏感级别和脱敏样例。")
+def get_asset(project_id: str, asset_id: str) -> dict:
+    return _guard(lambda: _sources.get_asset(project_id, asset_id))
+
+
 @server.resource("checkup://projects", name="体检项目列表", mime_type="application/json")
 def projects_resource() -> str:
     items, total, stats = _repo.list(limit=100)
@@ -229,7 +400,9 @@ def hospital_checkup_intake() -> str:
         "请以接入助手身份开始对话。第一步只问三件事：医院名称与级别、这次最想解决的"
         "数据问题、手上有哪些数据（系统、CSV/Excel/SFTP、是否只读账号）。"
         "拿到信息后调用 get_platform_manifest，给出建议的 5 个系统与表数量范围；"
-        "用户确认后再调用 create_checkup_project。创建后展示项目编号、范围提示和下一步。"
+        "用户确认后再调用 create_checkup_project。创建后展示项目编号、范围提示和下一步；"
+        "项目启动后，调用 register_file_source 登记数据，preview_source 展示脱敏预览，"
+        "suggest_field_mapping 解释字段，用户确认后再 confirm_source_assets。"
     )
 
 

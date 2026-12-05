@@ -1,6 +1,6 @@
 -- 数据治理体检菜单与权限（PostgreSQL）
 -- 适用：芋道 ruoyi-vue-pro 2026.10-SNAPSHOT / PostgreSQL
--- 菜单 ID 使用 910000–910004，避免与现有自增区间冲突。
+-- 菜单 ID 使用 910000–910013，避免与现有自增区间冲突。
 
 INSERT INTO system_menu
 (id, name, permission, type, sort, parent_id, path, icon, component,
@@ -16,6 +16,14 @@ VALUES
 (910003, '项目修改', 'checkup:project:update', 3, 2, 910001, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
 (910004, '项目启动归档', 'checkup:project:manage', 3, 3, 910001, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910010, '数据接入', 'checkup:source:query', 2, 2, 910000, 'source', 'ep:upload-filled',
+ 'checkup/source/index', 'CheckupSource', 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910011, '登记数据源', 'checkup:source:create', 3, 1, 910010, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910012, '确认资产', 'checkup:source:manage', 3, 2, 910010, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910013, '查看资产', 'checkup:asset:query', 3, 3, 910010, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -26,7 +34,7 @@ WITH grants AS (
            (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
                + ROW_NUMBER() OVER (ORDER BY r.role_id, m.id) AS new_id
     FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-    JOIN system_menu m ON m.id BETWEEN 910000 AND 910004
+    JOIN system_menu m ON m.id BETWEEN 910000 AND 910013
     WHERE NOT EXISTS (
         SELECT 1 FROM system_role_menu rm
         WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

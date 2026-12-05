@@ -72,4 +72,8 @@ uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 - 多租户、公网 SaaS、后台任务队列。
 - 编辑已归档项目。
 
-下一张票从 #2 开始：CSV/Excel/SFTP 接入与资产元数据。
+#2 已完成
+
+CSV/Excel/目录/SFTP 接入、脱敏预览、字段映射建议和资产确认已经落地，详见 `docs/10-source-access-v0.md`。
+
+下一步从 #3（SQLite/MySQL/PostgreSQL 只读连接器）和 #4（规则引擎与 20 条通用规则）开始，二者可在 #2 完成后并行。

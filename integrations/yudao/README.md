@@ -28,9 +28,9 @@ SQLite / 后续 PostgreSQL
 
 | 路径 | 内容 |
 | --- | --- |
-| `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**` |
+| `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**` 和 `/checkup/source/**` |
 | `frontend/src/api/checkup` | 前端 API |
-| `frontend/src/views/checkup` | 体检项目页面 |
+| `frontend/src/views/checkup` | 体检项目、数据接入页面 |
 | `sql/checkup-menu.sql` | 菜单与按钮权限 |
 | `apply.ps1` | 把 overlay 应用到本机芋道源码 |
 
@@ -76,11 +76,13 @@ SQLite / 后续 PostgreSQL
 - 芋道 `admin/admin123` 连续 10 次登录成功。
 - 芋道登录 → `/admin-api/checkup/project/**` → FastAPI → SQLite 全链路通过。
 - Vue 页面完成“列表 → 新建 → 详情 → 启动”，审计 actor 记录为 `芋道源码#1`。
+- 数据接入页面完成“项目选择 → 数据源登记 → 脱敏预览 → 资产确认 → 资产地图”。
 
 浏览器冒烟：
 
 ```powershell
 .venv\Scripts\python.exe research\tools\smoke_yudao.py
+.venv\Scripts\python.exe -X utf8 research\tools\smoke_yudao_sources.py
 ```
 
 ## 鉴权与租户
@@ -94,7 +96,8 @@ SQLite / 后续 PostgreSQL
 ## 当前覆盖
 
 - 体检项目列表、创建、编辑、详情、审计、启动、归档。
+- 文件/目录/SFTP 数据源登记、脱敏预览、字段映射建议、资产确认、资产搜索。
 - 菜单与按钮权限。
 - 租户隔离与操作人审计。
 
-数据源、扫描、问题、报告仍按 #2–#8 逐步接入；Java 模块只做透传，不复制业务逻辑。
+扫描、问题、报告仍按 #3–#8 逐步接入；Java 模块只做透传，不复制业务逻辑。
