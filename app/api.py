@@ -3,6 +3,7 @@ from __future__ import annotations
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse
 
 from app.catalog import (
     CATALOG_VERSION,
@@ -12,6 +13,7 @@ from app.catalog import (
     SYSTEMS,
 )
 from app.repository import ProjectRepository
+from app.report import ReportRepository
 from app.rule_engine import rule_catalog
 from app.rules import RULE_CATALOG_VERSION
 from app.scan_repository import ScanRepository
@@ -21,6 +23,7 @@ from app.schemas import (
     FindingUpdate,
     ProjectCreate,
     ProjectUpdate,
+    ReportCreate,
     ScanCreate,
     SourceCreate,
     SourceMappingRequest,
@@ -42,6 +45,10 @@ def get_source_repo(request: Request) -> SourceRepository:
 
 def get_scan_repo(request: Request) -> ScanRepository:
     return request.app.state.scans
+
+
+def get_report_repo(request: Request) -> ReportRepository:
+    return request.app.state.reports
 
 
 def get_actor(
@@ -411,4 +418,61 @@ def list_finding_events(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     return {"items": repo.list_finding_events(project_id, finding_id, tenant_id)}
+
+
+@router.post("/projects/{project_id}/reports", status_code=201)
+def generate_report(
+    project_id: str,
+    payload: ReportCreate,
+    repo: ReportRepository = Depends(get_report_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.generate(project_id, payload.scan_id, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/reports")
+def list_reports(
+    project_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    repo: ReportRepository = Depends(get_report_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.list(project_id, tenant_id, limit)
+
+
+@router.get("/projects/{project_id}/reports/{report_id}")
+def get_report(
+    project_id: str,
+    report_id: str,
+    repo: ReportRepository = Depends(get_report_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get(project_id, report_id, tenant_id)
+
+
+@router.get("/projects/{project_id}/reports/{report_id}/html")
+def get_report_html(
+    project_id: str,
+    report_id: str,
+    repo: ReportRepository = Depends(get_report_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> HTMLResponse:
+    path = repo.file_path(project_id, report_id, "html", tenant_id)
+    return HTMLResponse(content=path.read_text(encoding="utf-8"))
+
+
+@router.get("/projects/{project_id}/reports/{report_id}/pdf")
+def get_report_pdf(
+    project_id: str,
+    report_id: str,
+    repo: ReportRepository = Depends(get_report_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> FileResponse:
+    path = repo.file_path(project_id, report_id, "pdf", tenant_id)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"{report_id}.pdf",
+    )
 

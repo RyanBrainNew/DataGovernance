@@ -280,3 +280,7 @@ class FindingUpdate(BaseModel):
             raise ValueError("标记误报必须填写原因")
         return self
 
+
+class ReportCreate(BaseModel):
+    scan_id: str = Field(default="", max_length=64)
+

@@ -29,6 +29,7 @@ from app.catalog import (
 from app.db import Database
 from app.errors import AppError
 from app.repository import ProjectRepository
+from app.report import ReportRepository
 from app.rule_engine import rule_catalog
 from app.rules import RULE_CATALOG_VERSION
 from app.scan_repository import ScanRepository
@@ -66,6 +67,7 @@ _database.migrate()
 _repo = ProjectRepository(_database)
 _sources = SourceRepository(_database)
 _scans = ScanRepository(_database, _sources)
+_reports = ReportRepository(_database, _scans)
 
 
 def _guard(call):
@@ -484,6 +486,30 @@ def list_finding_events(project_id: str, finding_id: str) -> dict:
 )
 def get_report_selection(project_id: str) -> dict:
     return _guard(lambda: _scans.report_selection(project_id))
+
+
+@server.tool(
+    description=(
+        "为已完成的扫描生成 3 页执行报告 + 完整问题附录，并导出内嵌中文字体的 PDF。"
+        "不传 scan_id 时使用最近一次扫描。"
+    )
+)
+def generate_checkup_report(
+    project_id: str,
+    scan_id: str = "",
+    actor: str = "MCP Agent",
+) -> dict:
+    return _guard(lambda: _reports.generate(project_id, scan_id, actor))
+
+
+@server.tool(description="列出项目的历史报告及状态。")
+def list_checkup_reports(project_id: str, limit: int = 20) -> dict:
+    return _guard(lambda: _reports.list(project_id, "1", max(1, min(limit, 100))))
+
+
+@server.tool(description="读取单份报告的摘要、扫描编号、规则版本和文件路径。")
+def get_checkup_report(project_id: str, report_id: str) -> dict:
+    return _guard(lambda: _reports.get(project_id, report_id))
 
 
 @server.resource("checkup://projects", name="体检项目列表", mime_type="application/json")

@@ -262,13 +262,69 @@ public class CheckupServiceClient {
         );
     }
 
+    public JsonNode generateReport(String projectId, String scanId) {
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("scan_id", scanId == null ? "" : scanId);
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/reports"),
+                body
+        );
+    }
+
+    public JsonNode listReports(String projectId, Integer limit) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/projects/" + projectId + "/reports"))
+                .queryParam("limit", limit == null ? 50 : limit);
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getReport(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/reports/" + id),
+                null
+        );
+    }
+
+    public String getReportHtml(String projectId, String id) {
+        HttpHeaders headers = buildHeaders();
+        headers.setAccept(java.util.List.of(MediaType.TEXT_HTML));
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(
+                    url("/api/projects/" + projectId + "/reports/" + id + "/html"),
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    String.class
+            );
+            return response.getBody();
+        } catch (HttpStatusCodeException ex) {
+            throw new ServiceException(400, extractMessage(ex));
+        } catch (ResourceAccessException ex) {
+            throw new ServiceException(500, "体检微服务不可用，请确认 FastAPI 已启动");
+        }
+    }
+
+    public byte[] getReportPdf(String projectId, String id) {
+        HttpHeaders headers = buildHeaders();
+        headers.setAccept(java.util.List.of(MediaType.APPLICATION_PDF));
+        try {
+            ResponseEntity<byte[]> response = restTemplate.exchange(
+                    url("/api/projects/" + projectId + "/reports/" + id + "/pdf"),
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    byte[].class
+            );
+            return response.getBody();
+        } catch (HttpStatusCodeException ex) {
+            throw new ServiceException(400, extractMessage(ex));
+        } catch (ResourceAccessException ex) {
+            throw new ServiceException(500, "体检微服务不可用，请确认 FastAPI 已启动");
+        }
+    }
+
     private JsonNode request(HttpMethod method, String rawUrl, Object body, Object... uriVariables) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
-        headers.set(HEADER_INTERNAL_TOKEN, internalToken);
-        headers.set(HEADER_ACTOR, encodeActor());
-        headers.set(HEADER_TENANT, currentTenantId());
+        HttpHeaders headers = buildHeaders();
         HttpEntity<?> entity = new HttpEntity<>(body, headers);
         try {
             ResponseEntity<JsonNode> response = restTemplate.exchange(
@@ -279,6 +335,16 @@ public class CheckupServiceClient {
         } catch (ResourceAccessException ex) {
             throw new ServiceException(500, "体检微服务不可用，请确认 FastAPI 已启动并检查 yudao.checkup.base-url");
         }
+    }
+
+    private HttpHeaders buildHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        headers.set(HEADER_INTERNAL_TOKEN, internalToken);
+        headers.set(HEADER_ACTOR, encodeActor());
+        headers.set(HEADER_TENANT, currentTenantId());
+        return headers;
     }
 
     private String extractMessage(HttpStatusCodeException ex) {

@@ -12,6 +12,7 @@ from app.api import router
 from app.db import Database
 from app.errors import AppError
 from app.repository import ProjectRepository
+from app.report import ReportRepository
 from app.scan_repository import ScanRepository
 from app.schemas import FIELD_LABELS
 from app.source_repository import SourceRepository
@@ -28,6 +29,7 @@ def create_app(
     app.state.projects = ProjectRepository(database)
     app.state.sources = SourceRepository(database)
     app.state.scans = ScanRepository(database, app.state.sources)
+    app.state.reports = ReportRepository(database, app.state.scans)
     expected_token = config.internal_token() if internal_token is None else internal_token
 
     if expected_token:

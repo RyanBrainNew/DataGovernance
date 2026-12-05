@@ -1,0 +1,249 @@
+<template>
+  <ContentWrap>
+    <el-form class="-mb-15px" :inline="true" label-width="78px">
+      <el-form-item label="体检项目">
+        <el-select
+          v-model="projectId"
+          filterable
+          placeholder="选择体检项目"
+          class="!w-360px"
+          @change="loadReports"
+        >
+          <el-option
+            v-for="project in projects"
+            :key="project.id"
+            :label="`${project.hospital_name} · ${project.id}`"
+            :value="project.id"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button
+          type="primary"
+          :loading="generating"
+          :disabled="!projectId"
+          v-hasPermi="['checkup:report:generate']"
+          @click="handleGenerate"
+        >
+          <Icon icon="ep:document-add" class="mr-5px" />生成执行报告
+        </el-button>
+        <el-button :disabled="!projectId" @click="loadReports">刷新</el-button>
+      </el-form-item>
+    </el-form>
+    <el-alert
+      v-if="!projects.length && !projectLoading"
+      class="mt-16px"
+      type="warning"
+      :closable="false"
+      title="还没有体检项目"
+      description="请先创建项目、接入数据并完成扫描。"
+    />
+  </ContentWrap>
+
+  <template v-if="projectId">
+    <el-row :gutter="12" class="mb-12px">
+      <el-col :span="6">
+        <el-card shadow="never" class="report-stat">
+          <div class="report-stat-label">质量得分</div>
+          <div class="report-stat-value">{{ latest?.summary.score ?? '—' }}</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="report-stat">
+          <div class="report-stat-label">问题</div>
+          <div class="report-stat-value report-danger">
+            {{ latest?.summary.by_severity?.high ?? 0 }} 高 /
+            {{ latest?.summary.by_severity?.medium ?? 0 }} 中
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="report-stat">
+          <div class="report-stat-label">资产 / 字段</div>
+          <div class="report-stat-value">
+            {{ latest?.summary.assets ?? 0 }} / {{ latest?.summary.fields ?? 0 }}
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card shadow="never" class="report-stat">
+          <div class="report-stat-label">规则版本</div>
+          <div class="report-stat-value">{{ latest?.rule_catalog_version || '—' }}</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <ContentWrap>
+      <div class="report-head">
+        <div>
+          <div class="report-title">执行报告</div>
+          <div class="report-muted">3 页正文 + 完整问题附录，PDF 已嵌入中文字体与页码。</div>
+        </div>
+        <el-tag v-if="latest" :type="latest.status === 'completed' ? 'success' : 'warning'">
+          {{ statusLabel(latest.status) }}
+        </el-tag>
+      </div>
+      <el-table v-loading="loading" :data="reports" row-key="id" class="mt-12px">
+        <el-table-column label="报告编号" prop="id" min-width="170" />
+        <el-table-column label="扫描编号" prop="scan_id" min-width="170" />
+        <el-table-column label="规则版本" prop="rule_catalog_version" width="100" />
+        <el-table-column label="状态" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.status === 'completed' ? 'success' : 'warning'" size="small">
+              {{ statusLabel(scope.row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="问题" width="90" align="center">
+          <template #default="scope">{{ scope.row.summary.findings ?? '—' }}</template>
+        </el-table-column>
+        <el-table-column label="生成时间" width="160">
+          <template #default="scope">{{ formatDateTime(scope.row.generated_at) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template #default="scope">
+            <el-button link type="primary" @click="handlePreview(scope.row)">预览</el-button>
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['checkup:report:download']"
+              @click="handleDownload(scope.row)"
+            >
+              下载 PDF
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!loading && !reports.length" description="还没有报告，请先执行扫描后生成" />
+    </ContentWrap>
+  </template>
+</template>
+
+<script lang="ts" setup>
+import * as CheckupApi from '@/api/checkup/project'
+import * as ReportApi from '@/api/checkup/report'
+import { ElMessage } from 'element-plus'
+
+defineOptions({ name: 'CheckupReport' })
+
+const projectLoading = ref(false)
+const projects = ref<CheckupApi.CheckupProject[]>([])
+const projectId = ref('')
+const loading = ref(false)
+const generating = ref(false)
+const reports = ref<ReportApi.CheckupReport[]>([])
+const latest = computed(() => reports.value[0])
+
+const statusLabel = (value: string) =>
+  ({ completed: '已完成', generating: '生成中', failed: '失败' })[value] || value
+const formatDateTime = (value?: string) => (value ? value.replace('T', ' ').slice(0, 16) : '—')
+
+const loadProjects = async () => {
+  projectLoading.value = true
+  try {
+    const data = await CheckupApi.getCheckupProjectPage({ limit: 100, offset: 0 })
+    projects.value = data.items
+    if (!projectId.value && data.items.length) {
+      projectId.value = data.items[0].id
+      await loadReports()
+    }
+  } finally {
+    projectLoading.value = false
+  }
+}
+
+const loadReports = async () => {
+  if (!projectId.value) return
+  loading.value = true
+  try {
+    const data = await ReportApi.getCheckupReportList({ projectId: projectId.value, limit: 50 })
+    reports.value = data.items
+  } catch (error) {
+    ElMessage.error('报告列表加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleGenerate = async () => {
+  if (!projectId.value) return
+  generating.value = true
+  try {
+    const report = await ReportApi.generateCheckupReport({ project_id: projectId.value })
+    ElMessage.success(`报告已生成：${report.id}`)
+    await loadReports()
+  } catch (error) {
+    ElMessage.error('报告生成失败，请确认扫描已完成')
+  } finally {
+    generating.value = false
+  }
+}
+
+const handlePreview = async (row: ReportApi.CheckupReport) => {
+  try {
+    const html = await ReportApi.getCheckupReportHtml(projectId.value, row.id)
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  } catch (error) {
+    ElMessage.error('报告预览加载失败')
+  }
+}
+
+const handleDownload = async (row: ReportApi.CheckupReport) => {
+  try {
+    const response: any = await ReportApi.downloadCheckupReportPdf(projectId.value, row.id)
+    const blob = response.data || response
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${row.id}.pdf`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  } catch (error) {
+    ElMessage.error('报告下载失败')
+  }
+}
+
+onMounted(loadProjects)
+</script>
+
+<style scoped>
+.report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.report-title {
+  color: var(--el-text-color-primary);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.report-muted {
+  margin-top: 3px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.report-stat {
+  border-color: var(--el-border-color-lighter);
+}
+
+.report-stat-label {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.report-stat-value {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.report-danger {
+  color: var(--el-color-danger);
+}
+</style>
