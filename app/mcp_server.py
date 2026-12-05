@@ -407,6 +407,11 @@ def get_checkup_scan(project_id: str, scan_id: str) -> dict:
     return _guard(lambda: _scans.get_scan(project_id, scan_id))
 
 
+@server.tool(description="重试失败或部分完成的扫描，返回新的扫描编号。")
+def retry_checkup_scan(project_id: str, scan_id: str, actor: str = "MCP Agent") -> dict:
+    return _guard(lambda: _scans.retry(project_id, scan_id, actor))
+
+
 @server.tool(description="读取单次扫描中每条规则的 pass/fail/not_applicable/error 状态。")
 def get_scan_rule_runs(project_id: str, scan_id: str) -> dict:
     return {"items": _guard(lambda: _scans.list_rule_runs(project_id, scan_id))}
@@ -510,6 +515,50 @@ def list_checkup_reports(project_id: str, limit: int = 20) -> dict:
 @server.tool(description="读取单份报告的摘要、扫描编号、规则版本和文件路径。")
 def get_checkup_report(project_id: str, report_id: str) -> dict:
     return _guard(lambda: _reports.get(project_id, report_id))
+
+
+@server.tool(description="重试失败的 PDF 报告生成，返回新的报告编号。")
+def retry_checkup_report(project_id: str, report_id: str, actor: str = "MCP Agent") -> dict:
+    return _guard(lambda: _reports.retry(project_id, report_id, actor))
+
+
+@server.tool(description="查询本地审计事件，可按实体类型/编号过滤。")
+def list_audit_events(
+    entity_type: str = "",
+    entity_id: str = "",
+    limit: int = 100,
+) -> dict:
+    clauses = ["tenant_id = ?"]
+    params: list[object] = ["1"]
+    if entity_type:
+        clauses.append("entity_type = ?")
+        params.append(entity_type)
+    if entity_id:
+        clauses.append("entity_id = ?")
+        params.append(entity_id)
+    conn = _database.connect()
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM audit_events WHERE {' AND '.join(clauses)} "
+            "ORDER BY id DESC LIMIT ?",
+            [*params, max(1, min(limit, 500))],
+        ).fetchall()
+    finally:
+        conn.close()
+    return {
+        "items": [
+            {
+                "id": row["id"],
+                "entity_type": row["entity_type"],
+                "entity_id": row["entity_id"],
+                "action": row["action"],
+                "actor": row["actor"],
+                "detail": json.loads(row["detail_json"] or "{}"),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+    }
 
 
 @server.resource("checkup://projects", name="体检项目列表", mime_type="application/json")

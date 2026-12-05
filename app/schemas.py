@@ -26,6 +26,7 @@ FIELD_LABELS = {
     "sftp_port": "SFTP 端口",
     "sftp_username": "SFTP 用户名",
     "credential_env": "凭证环境变量",
+    "credential_secret": "连接密码",
     "private_key_path": "私钥路径",
     "relative_path": "相对路径",
     "sheet_name": "工作表",
@@ -153,6 +154,7 @@ class SourceCreate(BaseModel):
     sftp_port: int = Field(default=22, ge=1, le=65535)
     sftp_username: str = Field(default="", max_length=120)
     credential_env: str = Field(default="", max_length=120)
+    credential_secret: str = Field(default="", max_length=200)
     private_key_path: str = Field(default="", max_length=1024)
     db_type: Literal["sqlite", "mysql", "postgresql"] | None = None
     db_host: str = Field(default="", max_length=255)
@@ -163,7 +165,7 @@ class SourceCreate(BaseModel):
 
     @field_validator(
         "name", "system", "path", "owner", "sftp_host", "sftp_username",
-        "credential_env", "private_key_path", "db_host", "db_name",
+        "credential_env", "credential_secret", "private_key_path", "db_host", "db_name",
         "db_username", "db_ssl_mode", mode="before",
     )
     @classmethod

@@ -1,16 +1,21 @@
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import time
 from datetime import date
 
 from app.db import Database, now_iso
+from app.cleanup import cleanup_project_temp
 from app.errors import AppError
 from app.rule_engine import evaluate, load_context
 from app.rules import RULE_BY_ID, RULE_CATALOG_VERSION
 from app.schemas import FindingUpdate
 from app.source_repository import SourceRepository
+
+
+logger = logging.getLogger("checkup.scan")
 
 
 FINDING_STATUS_LABELS = {
@@ -43,6 +48,7 @@ class ScanRepository:
         tenant_id: str = "1",
     ) -> dict:
         start = time.perf_counter()
+        logger.info("scan start project=%s rule_ids=%s actor=%s", project_id, rule_ids or "all", actor)
         with self.db.transaction() as conn:
             project = conn.execute(
                 "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
@@ -75,6 +81,11 @@ class ScanRepository:
             stats = self._save_results(
                 scan_id, project_id, context, results, actor, tenant_id, start
             )
+            self._cleanup_temp(project_id, scan_id, actor, tenant_id)
+            logger.info(
+                "scan completed scan=%s findings=%s errors=%s duration_ms=%s",
+                scan_id, stats.get("findings"), stats.get("errors"), stats.get("duration_ms"),
+            )
         except Exception as exc:
             with self.db.transaction() as conn:
                 conn.execute(
@@ -91,8 +102,42 @@ class ScanRepository:
                     conn, "scan", scan_id, "scan.failed", actor,
                     {"project_id": project_id, "message": str(exc)[:500]}, tenant_id,
                 )
+            self._cleanup_temp(project_id, scan_id, actor, tenant_id)
+            logger.exception("scan failed scan=%s project=%s", scan_id, project_id)
             raise
         return self.get_scan(project_id, scan_id, tenant_id)
+
+    def retry(
+        self, project_id: str, scan_id: str, actor: str, tenant_id: str = "1"
+    ) -> dict:
+        scan = self.get_scan(project_id, scan_id, tenant_id)
+        if scan["status"] not in {"failed", "partial"}:
+            raise AppError(
+                409,
+                "SCAN_RETRY_NOT_ALLOWED",
+                "只有失败或部分完成的扫描可以重试",
+            )
+        logger.info("scan retry source_scan=%s project=%s", scan_id, project_id)
+        return self.run_now(project_id, None, actor, tenant_id)
+
+    def _cleanup_temp(
+        self, project_id: str, scan_id: str, actor: str, tenant_id: str
+    ) -> None:
+        try:
+            stats = cleanup_project_temp(project_id)
+        except Exception as exc:
+            stats = {"error": str(exc)}
+        with self.db.transaction() as conn:
+            self._write_audit(
+                conn,
+                "scan",
+                scan_id,
+                "scan.cleaned",
+                actor,
+                {"project_id": project_id, **stats},
+                tenant_id,
+            )
+        logger.info("scan cleanup scan=%s stats=%s", scan_id, stats)
 
     def list_scans(
         self, project_id: str, limit: int = 50, offset: int = 0, tenant_id: str = "1"

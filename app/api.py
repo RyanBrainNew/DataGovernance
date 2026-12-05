@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -356,6 +357,17 @@ def list_rule_runs(
     return {"items": repo.list_rule_runs(project_id, scan_id, tenant_id)}
 
 
+@router.post("/projects/{project_id}/scans/{scan_id}/retry")
+def retry_scan(
+    project_id: str,
+    scan_id: str,
+    repo: ScanRepository = Depends(get_scan_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.retry(project_id, scan_id, actor, tenant_id)
+
+
 @router.get("/projects/{project_id}/findings")
 def list_findings(
     project_id: str,
@@ -483,6 +495,17 @@ def get_report_pdf(
     )
 
 
+@router.post("/projects/{project_id}/reports/{report_id}/retry", status_code=201)
+def retry_report(
+    project_id: str,
+    report_id: str,
+    repo: ReportRepository = Depends(get_report_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.retry(project_id, report_id, actor, tenant_id)
+
+
 @router.post("/projects/{project_id}/reports/{report_id}/delivery", status_code=201)
 def create_delivery(
     project_id: str,
@@ -555,4 +578,45 @@ def delivery_confirm(
         payload.note,
         f"客户确认:{payload.customer_name}",
     )
+
+
+@router.get("/audit")
+def list_audit(
+    request: Request,
+    entity_type: str = Query(default="", max_length=40),
+    entity_id: str = Query(default="", max_length=64),
+    limit: int = Query(default=100, ge=1, le=500),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    clauses = ["tenant_id = ?"]
+    params: list[object] = [tenant_id]
+    if entity_type:
+        clauses.append("entity_type = ?")
+        params.append(entity_type)
+    if entity_id:
+        clauses.append("entity_id = ?")
+        params.append(entity_id)
+    conn = request.app.state.db.connect()
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM audit_events WHERE {' AND '.join(clauses)} "
+            "ORDER BY id DESC LIMIT ?",
+            [*params, limit],
+        ).fetchall()
+    finally:
+        conn.close()
+    return {
+        "items": [
+            {
+                "id": row["id"],
+                "entity_type": row["entity_type"],
+                "entity_id": row["entity_id"],
+                "action": row["action"],
+                "actor": row["actor"],
+                "detail": json.loads(row["detail_json"] or "{}"),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+    }
 

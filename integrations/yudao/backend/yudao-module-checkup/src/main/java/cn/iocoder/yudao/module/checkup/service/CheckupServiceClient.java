@@ -210,6 +210,14 @@ public class CheckupServiceClient {
         );
     }
 
+    public JsonNode retryScan(String projectId, String id) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/scans/" + id + "/retry"),
+                null
+        );
+    }
+
     public JsonNode listFindings(
             String projectId, String scanId, String severity, String status,
             String ruleId, String system, String q, Integer limit, Integer offset) {
@@ -283,6 +291,14 @@ public class CheckupServiceClient {
         return request(
                 HttpMethod.GET,
                 url("/api/projects/" + projectId + "/reports/" + id),
+                null
+        );
+    }
+
+    public JsonNode retryReport(String projectId, String id) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/reports/" + id + "/retry"),
                 null
         );
     }

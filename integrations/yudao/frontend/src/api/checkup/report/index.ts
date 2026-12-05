@@ -44,6 +44,13 @@ export const generateCheckupReport = (data: { project_id: string; scan_id?: stri
   return request.post<CheckupReport>({ url: '/checkup/report/generate', data })
 }
 
+export const retryCheckupReport = (projectId: string, reportId: string) => {
+  return request.post<CheckupReport>({
+    url: '/checkup/report/retry',
+    data: { project_id: projectId, report_id: reportId }
+  })
+}
+
 export const getCheckupReportList = (params: { projectId: string; limit?: number }) => {
   return request.get<{ items: CheckupReport[]; total: number }>({
     url: '/checkup/report/list',

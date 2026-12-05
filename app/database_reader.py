@@ -12,6 +12,7 @@ import pg8000
 import pymysql
 
 from app.errors import AppError
+from app.crypto import decrypt_secret
 from app.medical_catalog import detect_sensitivity, mask_value, suggest_asset
 
 
@@ -162,6 +163,9 @@ def _connect(source: dict):
 
 
 def _credential(config: dict) -> str:
+    encrypted = (config.get("secret_enc") or "").strip()
+    if encrypted:
+        return decrypt_secret(encrypted)
     env_name = (config.get("credential_env") or "").strip()
     if not env_name:
         return ""

@@ -37,6 +37,15 @@ public class CheckupReportController {
         return success(checkupServiceClient.generateReport(projectId, scanId));
     }
 
+    @PostMapping("/retry")
+    @Operation(summary = "重试失败的报告生成")
+    @PreAuthorize("@ss.hasPermission('checkup:report:generate')")
+    public CommonResult<JsonNode> retry(@RequestBody ObjectNode body) {
+        String projectId = required(body, "project_id");
+        String reportId = required(body, "report_id");
+        return success(checkupServiceClient.retryReport(projectId, reportId));
+    }
+
     @GetMapping("/list")
     @Operation(summary = "获得报告列表")
     @PreAuthorize("@ss.hasPermission('checkup:report:query')")

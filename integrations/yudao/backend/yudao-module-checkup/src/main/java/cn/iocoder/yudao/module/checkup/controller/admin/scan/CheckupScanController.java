@@ -67,6 +67,15 @@ public class CheckupScanController {
         return success(checkupServiceClient.getScanRuns(projectId, id));
     }
 
+    @PostMapping("/retry")
+    @Operation(summary = "重试失败或部分完成的扫描")
+    @PreAuthorize("@ss.hasPermission('checkup:scan:run')")
+    public CommonResult<JsonNode> retryScan(@RequestBody ObjectNode body) {
+        String projectId = required(body, "project_id");
+        String id = required(body, "id");
+        return success(checkupServiceClient.retryScan(projectId, id));
+    }
+
     @GetMapping("/finding/list")
     @Operation(summary = "获得问题列表")
     @PreAuthorize("@ss.hasPermission('checkup:finding:query')")

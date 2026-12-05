@@ -11,6 +11,7 @@ from app import config
 from app.api import router
 from app.db import Database
 from app.delivery import DeliveryRepository
+from app.logging_setup import configure_logging
 from app.errors import AppError
 from app.repository import ProjectRepository
 from app.report import ReportRepository
@@ -23,6 +24,7 @@ def create_app(
     db_path: Path | str | None = None,
     internal_token: str | None = None,
 ) -> FastAPI:
+    configure_logging()
     app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION, docs_url="/api/docs")
     database = Database(db_path or config.db_path())
     database.migrate()

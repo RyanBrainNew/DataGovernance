@@ -5,6 +5,7 @@ import secrets
 from datetime import date, datetime, timedelta
 
 from app.db import Database, TZ, now_iso
+from app.crypto import encrypt_secret
 from app.errors import AppError
 from app.medical_catalog import suggest_asset
 from app.schemas import ConfirmAssetsRequest, SourceCreate
@@ -108,6 +109,8 @@ class SourceRepository:
                     "db_ssl_mode": payload.db_ssl_mode,
                     "credential_env": payload.credential_env,
                 }
+            if payload.credential_secret:
+                config["secret_enc"] = encrypt_secret(payload.credential_secret)
             conn.execute(
                 """
                 INSERT INTO data_sources (
@@ -558,9 +561,10 @@ class SourceRepository:
         safe_config = {
             key: value
             for key, value in config.items()
-            if key not in {"credential_env", "private_key_path", "password"}
+            if key not in {"credential_env", "private_key_path", "password", "secret_enc"}
         }
         safe_config["credential_configured"] = bool(config.get("credential_env"))
+        safe_config["secret_configured"] = bool(config.get("secret_enc"))
         safe_config["private_key_configured"] = bool(config.get("private_key_path"))
         return {
             "id": row["id"],

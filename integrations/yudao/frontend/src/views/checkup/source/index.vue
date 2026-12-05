@@ -245,6 +245,16 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
+            <el-form-item label="连接密码">
+              <el-input
+                v-model="sourceForm.credential_secret"
+                type="password"
+                show-password
+                placeholder="可选，加密保存；留空则使用环境变量"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
             <el-form-item label="SSL 模式">
               <el-input v-model="sourceForm.db_ssl_mode" placeholder="可选，例如 require" />
             </el-form-item>
@@ -269,6 +279,16 @@
           <el-col :span="12">
             <el-form-item label="凭证环境变量">
               <el-input v-model="sourceForm.credential_env" placeholder="例如 CHECKUP_SFTP_PASSWORD" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="连接密码">
+              <el-input
+                v-model="sourceForm.credential_secret"
+                type="password"
+                show-password
+                placeholder="可选，加密保存；留空则使用环境变量"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -434,6 +454,7 @@ const emptySourceForm = () => ({
   sftp_port: 22,
   sftp_username: '',
   credential_env: '',
+  credential_secret: '',
   private_key_path: '',
   db_type: '',
   db_host: '',

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,8 @@ CHROME_CANDIDATES = [
         r"\chromium-1255\chrome-win64\chrome.exe"
     ),
 ]
+
+logger = logging.getLogger("checkup.report")
 
 
 def _e(value: Any) -> str:
@@ -70,6 +73,7 @@ class ReportRepository:
         actor: str,
         tenant_id: str = "1",
     ) -> dict:
+        logger.info("report generate project=%s scan=%s actor=%s", project_id, scan_id or "latest", actor)
         project = self._project(project_id, tenant_id)
         if scan_id:
             scan = self.scans.get_scan(project_id, scan_id, tenant_id)
@@ -130,8 +134,10 @@ class ReportRepository:
                     "scan_id": scan["id"],
                     "summary": summary,
                 }, tenant_id)
+            logger.info("report completed report=%s scan=%s", report_id, scan["id"])
         except Exception as exc:
             message = f"报告生成失败：{exc}"
+            logger.exception("report failed report=%s", report_id)
             with self.db.transaction() as conn:
                 conn.execute(
                     "UPDATE reports SET status = 'failed', error = ? WHERE id = ? AND tenant_id = ?",
@@ -142,6 +148,15 @@ class ReportRepository:
                 }, tenant_id)
             raise AppError(500, "REPORT_GENERATION_FAILED", message) from exc
         return self.get(project_id, report_id, tenant_id)
+
+    def retry(
+        self, project_id: str, report_id: str, actor: str, tenant_id: str = "1"
+    ) -> dict:
+        report = self.get(project_id, report_id, tenant_id)
+        if report["status"] != "failed":
+            raise AppError(409, "REPORT_RETRY_NOT_ALLOWED", "只有失败的生成任务可以重试")
+        logger.info("report retry report=%s scan=%s", report_id, report["scan_id"])
+        return self.generate(project_id, report["scan_id"], actor, tenant_id)
 
     def list(self, project_id: str, tenant_id: str = "1", limit: int = 50) -> dict:
         conn = self.db.connect()

@@ -16,6 +16,7 @@ import openpyxl
 import paramiko
 import xlrd
 
+from app.crypto import decrypt_secret
 from app.errors import AppError
 from app.medical_catalog import detect_sensitivity, mask_value, suggest_asset
 
@@ -220,13 +221,16 @@ def _sftp_connection(config: dict) -> Iterator[paramiko.SFTPClient]:
     if not host or not username:
         raise AppError(422, "SFTP_CONFIG_INVALID", "SFTP 需要填写主机和用户名")
     credential_env = (config.get("credential_env") or "").strip()
-    password = os.environ.get(credential_env) if credential_env else None
+    encrypted = (config.get("secret_enc") or "").strip()
+    password = decrypt_secret(encrypted) if encrypted else (
+        os.environ.get(credential_env) if credential_env else None
+    )
     key_path = (config.get("private_key_path") or "").strip() or None
     if not password and not key_path:
         raise AppError(
             422,
             "SFTP_CREDENTIAL_MISSING",
-            "SFTP 需要配置凭证环境变量或私钥路径；服务不会保存密码",
+            "SFTP 需要配置密码（加密保存）、凭证环境变量或私钥路径",
         )
 
     client = paramiko.SSHClient()

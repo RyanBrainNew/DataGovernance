@@ -59,6 +59,13 @@ export const runCheckupScan = (data: { project_id: string; rule_ids?: string[] }
   return request.post<CheckupScan>({ url: '/checkup/scan/run', data })
 }
 
+export const retryCheckupScan = (projectId: string, id: string) => {
+  return request.post<CheckupScan>({
+    url: '/checkup/scan/retry',
+    data: { project_id: projectId, id }
+  })
+}
+
 export const getCheckupScanList = (params: any) => {
   return request.get<{ items: CheckupScan[]; total: number }>({
     url: '/checkup/scan/list',

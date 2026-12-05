@@ -30,6 +30,7 @@
 - 数据接入与资产 v0：`docs/10-source-access-v0.md`
 - 执行报告 v0：`docs/11-report-v0.md`
 - 客户只读交付 v0：`docs/12-delivery-v0.md`
+- 安全与离线加固 v0：`docs/13-security-v0.md`
 - 芋道接入说明：`integrations/yudao/README.md`
 
 ## 运行体检工作区（v0.1）

@@ -100,7 +100,7 @@
         <el-table-column label="生成时间" width="160">
           <template #default="scope">{{ formatDateTime(scope.row.generated_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="280" fixed="right">
           <template #default="scope">
             <el-button link type="primary" @click="handlePreview(scope.row)">预览</el-button>
             <el-button
@@ -118,6 +118,15 @@
               @click="openDelivery(scope.row)"
             >
               客户交付
+            </el-button>
+            <el-button
+              v-if="scope.row.status === 'failed'"
+              link
+              type="primary"
+              v-hasPermi="['checkup:report:generate']"
+              @click="handleRetry(scope.row)"
+            >
+              重新生成
             </el-button>
           </template>
         </el-table-column>
@@ -223,6 +232,16 @@ const handleGenerate = async () => {
     ElMessage.error('报告生成失败，请确认扫描已完成')
   } finally {
     generating.value = false
+  }
+}
+
+const handleRetry = async (row: ReportApi.CheckupReport) => {
+  try {
+    const report = await ReportApi.retryCheckupReport(projectId.value, row.id)
+    ElMessage.success(`报告已重新生成：${report.id}`)
+    await loadReports()
+  } catch (error) {
+    ElMessage.error('报告重新生成失败')
   }
 }
 

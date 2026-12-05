@@ -97,10 +97,19 @@
         <el-table-column label="完成时间" width="160">
           <template #default="scope">{{ formatDateTime(scope.row.finished_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="scope">
             <el-button link type="primary" @click="openRuns(scope.row)">规则状态</el-button>
             <el-button link type="primary" @click="selectScan(scope.row)">查看问题</el-button>
+            <el-button
+              v-if="['failed', 'partial'].includes(scope.row.status)"
+              link
+              type="primary"
+              v-hasPermi="['checkup:scan:run']"
+              @click="handleRetryScan(scope.row)"
+            >
+              重试
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -472,6 +481,16 @@ const handleRunScan = async () => {
     await loadScans()
   } finally {
     scanning.value = false
+  }
+}
+
+const handleRetryScan = async (scan: ScanApi.CheckupScan) => {
+  try {
+    const result = await ScanApi.retryCheckupScan(projectId.value, scan.id)
+    ElMessage.success(`重试完成：${result.id}`)
+    await loadScans()
+  } catch (error) {
+    ElMessage.error('扫描重试失败')
   }
 }
 
