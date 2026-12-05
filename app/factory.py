@@ -8,6 +8,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config
+from app.agent_service import (
+    AgentService,
+    AgentSessionRepository,
+    ConfirmationRepository,
+    ToolTraceRepository,
+)
 from app.api import router
 from app.db import Database
 from app.delivery import DeliveryRepository
@@ -34,6 +40,17 @@ def create_app(
     app.state.scans = ScanRepository(database, app.state.sources)
     app.state.reports = ReportRepository(database, app.state.scans)
     app.state.deliveries = DeliveryRepository(database, app.state.reports)
+    confirmations = ConfirmationRepository(database)
+    traces = ToolTraceRepository(database)
+    sessions = AgentSessionRepository(database)
+    app.state.agent = AgentService(
+        database,
+        app.state.projects,
+        app.state.sources,
+        confirmations,
+        traces,
+        sessions,
+    )
     expected_token = config.internal_token() if internal_token is None else internal_token
 
     if expected_token:
@@ -115,6 +132,10 @@ def create_app(
     @app.get("/", include_in_schema=False)
     def index():
         return FileResponse(config.WEB_DIR / "index.html")
+
+    @app.get("/agent", include_in_schema=False)
+    def agent_page():
+        return FileResponse(config.WEB_DIR / "agent.html")
 
     @app.get("/read/{token}", include_in_schema=False)
     def delivery_page(token: str):

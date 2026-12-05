@@ -12,7 +12,7 @@ checkup-offline-v0.1/
   wheelhouse/          离线 Python 依赖
   start.ps1            Windows 启动
   start.sh             Linux 启动
-  acceptance.py        A0–A7 验收脚本
+  acceptance.py        A0–A8 验收脚本
   acceptance.ps1       Windows 验收入口
 ```
 
@@ -93,6 +93,7 @@ Windows：
 - A5 问题确认与状态历史；
 - A6 客户只读页内容一致、无原始数据、确认记录；
 - A7 临时文件清理、审计、本地日志。
+- A8 AI 接入：对话生成真实预览、确认前无资产、确认后写入 12 个资产、工具轨迹完整。
 
 结果写入 `dist/acceptance-report.json`。
 

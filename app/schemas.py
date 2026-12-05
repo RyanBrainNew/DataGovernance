@@ -253,6 +253,32 @@ class ConfirmAssetsRequest(BaseModel):
     assets: list[AssetConfirm] = Field(min_length=1, max_length=200)
 
 
+class AgentSessionCreate(BaseModel):
+    project_id: str = Field(min_length=1, max_length=64)
+
+
+class AgentMessageRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def strip_message(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class AgentPrepareRequest(BaseModel):
+    project_id: str = Field(min_length=1, max_length=64)
+    source: SourceCreate
+    relative_path: str = Field(default="", max_length=512)
+    sheet_name: str = Field(default="", max_length=128)
+    limit: int = Field(default=20, ge=1, le=20)
+
+    @field_validator("relative_path", "sheet_name", mode="before")
+    @classmethod
+    def strip_prepare_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
 class ScanCreate(BaseModel):
     rule_ids: list[str] | None = Field(default=None, max_length=32)
 

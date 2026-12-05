@@ -53,8 +53,8 @@ def run_mcp_flow(db_path: Path) -> dict:
                 )
                 active_project = json.loads(activated.content[0].text)
 
-                registered = await session.call_tool(
-                    "register_file_source",
+                prepared = await session.call_tool(
+                    "prepare_source_import",
                     {
                         "project_id": project["id"],
                         "name": "合成 CSV 目录",
@@ -64,46 +64,18 @@ def run_mcp_flow(db_path: Path) -> dict:
                         "actor": "Claude Desktop",
                     },
                 )
-                source = json.loads(registered.content[0].text)
-
-                previewed = await session.call_tool(
-                    "preview_source",
-                    {"project_id": project["id"], "source_id": source["id"], "limit": 20},
+                prepared_data = json.loads(prepared.content[0].text)
+                assets_before_commit = await session.call_tool(
+                    "list_assets", {"project_id": project["id"]}
                 )
-                preview_data = json.loads(previewed.content[0].text)
-                assets = []
-                for item in preview_data["items"]:
-                    assets.append(
-                        {
-                            "relative_path": item["relative_path"],
-                            "sheet_name": item["sheet_name"],
-                            "technical_name": item["technical_name"],
-                            "business_name": item["asset_suggestion"]["business_name"],
-                            "domain": item["asset_suggestion"]["domain"],
-                            "row_count": item["row_count"],
-                            "fields": [
-                                {
-                                    "name": field["name"],
-                                    "business_name": field["name"],
-                                    "data_type": field["data_type"],
-                                    "nullable": field["nullable"],
-                                    "position": index,
-                                    "sensitivity_level": field["sensitivity_level"],
-                                    "null_rate": field["null_rate"],
-                                    "sample_masked": field["sample_masked"],
-                                }
-                                for index, field in enumerate(item["fields"])
-                            ],
-                        }
-                    )
+                assets_before_commit_data = json.loads(
+                    assets_before_commit.content[0].text
+                )
 
                 confirmed = await session.call_tool(
-                    "confirm_source_assets",
+                    "commit_source_import",
                     {
-                        "project_id": project["id"],
-                        "source_id": source["id"],
-                        "preview_token": preview_data["preview_token"],
-                        "assets": assets,
+                        "confirmation_id": prepared_data["confirmation"]["id"],
                         "actor": "Claude Desktop",
                     },
                 )
@@ -187,10 +159,12 @@ def run_mcp_flow(db_path: Path) -> dict:
                     "active_status": active_project["status"],
                     "audit_actions": [event["action"] for event in audit_data["items"]],
                     "audit_actors": {event["actor"] for event in audit_data["items"]},
-                    "source_status": source["status"],
-                    "preview_items": len(preview_data["items"]),
-                    "preview_rows": len(preview_data["items"][0]["rows"]),
-                    "confirmed_count": confirmed_data["asset_count"],
+                    "source_status": confirmed_data["source"]["status"],
+                    "prepared_status": prepared_data["confirmation"]["status"],
+                    "assets_before_commit": assets_before_commit_data["total"],
+                    "preview_items": len(prepared_data["preview"]["items"]),
+                    "preview_rows": prepared_data["preview"]["items"][0]["row_count"],
+                    "confirmed_count": len(confirmed_data["assets"]),
                     "asset_total": asset_list_data["total"],
                     "asset_fields": asset_detail_data["field_count"],
                     "rule_count": len(catalog_data["items"]),
@@ -217,9 +191,11 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
     assert result["tools"] == [
         "activate_checkup_project",
         "archive_checkup_project",
+        "commit_source_import",
         "confirm_source_assets",
         "create_checkup_project",
         "generate_checkup_report",
+        "get_agent_confirmation",
         "get_asset",
         "get_checkup_report",
         "get_checkup_scan",
@@ -239,6 +215,7 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
         "list_findings",
         "list_projects",
         "list_sources",
+        "prepare_source_import",
         "preview_source",
         "register_file_source",
         "retry_checkup_report",
@@ -253,9 +230,11 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
     assert result["active_status"] == "active"
     assert result["audit_actions"][:2] == ["project.activated", "project.created"]
     assert result["audit_actors"] == {"Claude Desktop"}
-    assert result["source_status"] == "pending"
+    assert result["source_status"] == "connected"
+    assert result["prepared_status"] == "pending"
+    assert result["assets_before_commit"] == 0
     assert result["preview_items"] == 12
-    assert result["preview_rows"] == 20
+    assert result["preview_rows"] > 0
     assert result["confirmed_count"] == 12
     assert result["asset_total"] == 12
     assert result["asset_fields"] > 0

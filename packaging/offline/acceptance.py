@@ -300,6 +300,48 @@ def main() -> None:
         )
         check("A7 本地日志", (workdir / "logs" / "checkup.log").is_file())
 
+        agent_project = activate(client, base_payload("验收医院·AI 接入", "file"))
+        agent_headers = {"X-Actor": "Acceptance Agent"}
+        agent_session = client.post(
+            "/api/agent/sessions",
+            json={"project_id": agent_project["id"]},
+            headers=agent_headers,
+        ).json()["session"]
+        prepared = client.post(
+            f"/api/agent/sessions/{agent_session['id']}/messages",
+            json={"message": f"接入 HIS 的 CSV 目录 {CSV_DIR}"},
+            headers=agent_headers,
+        ).json()
+        check(
+            "A8 对话生成真实预览",
+            prepared["stage"] == "preview_ready"
+            and len(prepared["preview"]["items"]) == 12
+            and prepared["confirmation"]["wrote_assets"] is False,
+        )
+        check(
+            "A8 确认前无资产",
+            client.get(f"/api/projects/{agent_project['id']}/assets").json()["total"] == 0,
+        )
+        agent_commit = client.post(
+            f"/api/agent/confirmations/{prepared['confirmation']['id']}/commit",
+            headers=agent_headers,
+        ).json()
+        check(
+            "A8 确认后写入资产",
+            agent_commit["stage"] == "committed"
+            and client.get(f"/api/projects/{agent_project['id']}/assets").json()["total"] == 12,
+        )
+        agent_trace = client.get(
+            "/api/agent/trace", params={"project_id": agent_project["id"]}
+        ).json()["items"]
+        check(
+            "A8 工具轨迹完整",
+            {"prepare_source_import", "commit_source_import"} <= {
+                item["tool_name"] for item in agent_trace
+            }
+            and all(item["actor"] == "Acceptance Agent" for item in agent_trace),
+        )
+
     elapsed = round(time.time() - started, 1)
     result = {
         "status": "passed",

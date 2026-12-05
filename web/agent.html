@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>澄源 · AI 接入工作区</title>
+  <meta name="description" content="对话式数据接入：工具预览、人工确认、真实画布与可复核轨迹。">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/agent.css">
+</head>
+<body class="ag-page">
+  <header class="ag-topbar">
+    <a class="ag-brand" href="/">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 10.5 16 4l12 6.5-12 6.5L4 10.5Z" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 16.5 16 23l12-6.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M4 22.5 16 29l12-6.5" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+      </svg>
+      <span><strong>澄源</strong><small>AI 接入工作区</small></span>
+    </a>
+    <div class="ag-context">
+      <label for="projectSelect">体检项目</label>
+      <select id="projectSelect" class="select" aria-label="选择体检项目"></select>
+      <span id="projectMeta">正在加载…</span>
+    </div>
+    <div class="ag-actions">
+      <label class="ag-operator">
+        <span>操作人</span>
+        <input id="operator" class="input" maxlength="40" autocomplete="off">
+      </label>
+      <span class="badge badge-brand">本地 · 工具确认</span>
+      <a class="btn btn-secondary btn-sm" href="/">返回工作区</a>
+    </div>
+  </header>
+
+  <main class="ag-layout">
+    <section class="ag-panel ag-chat" aria-label="接入对话">
+      <header class="ag-panel-head">
+        <div>
+          <p class="ag-kicker">INTENT → TOOLS → CONFIRM</p>
+          <h1>接入对话</h1>
+        </div>
+        <span class="ag-live"><i></i>服务端工具</span>
+      </header>
+
+      <div id="chatMessages" class="ag-messages" aria-live="polite">
+        <article class="ag-msg">
+          <div class="ag-avatar">澄</div>
+          <div class="ag-bubble">
+            <span class="ag-msg-name">接入助手</span>
+            <p>说清楚系统、路径和接入方式。我会先调用工具做真实预览，资产只有在你确认后才会写入。</p>
+          </div>
+        </article>
+      </div>
+
+      <div id="quickChips" class="ag-chips"></div>
+
+      <form id="chatForm" class="ag-composer">
+        <textarea id="chatInput" rows="2" placeholder="例如：接入 HIS 的 CSV 目录 C:\export\his" aria-label="描述接入需求"></textarea>
+        <button class="btn btn-primary ag-send" type="submit">
+          发送
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>
+        </button>
+      </form>
+
+      <details class="ag-manual">
+        <summary>模型不可用？使用手工表单完成同样操作</summary>
+        <form id="manualForm" class="ag-manual-form">
+          <div class="ag-form-grid">
+            <label>数据源名称<input class="input" name="name" value="手工登记数据源" required></label>
+            <label>系统
+              <select class="select" name="system">
+                <option value="HIS">HIS</option>
+                <option value="EMR">EMR</option>
+                <option value="LIS">LIS</option>
+                <option value="HDR">病案首页</option>
+                <option value="YB">医保结算</option>
+              </select>
+            </label>
+            <label>接入方式
+              <select class="select" name="source_type" id="manualType">
+                <option value="directory">目录</option>
+                <option value="file">单文件</option>
+                <option value="sftp">SFTP</option>
+              </select>
+            </label>
+            <label class="ag-wide">路径<input class="input" name="path" placeholder="C:\export\his 或 /interface/his" required></label>
+            <label data-sftp hidden>SFTP 主机<input class="input" name="sftp_host"></label>
+            <label data-sftp hidden>SFTP 用户名<input class="input" name="sftp_username"></label>
+            <label data-sftp hidden>端口<input class="input" name="sftp_port" type="number" value="22"></label>
+            <label data-sftp hidden>凭据环境变量<input class="input" name="credential_env" placeholder="HIS_SFTP_PASSWORD"></label>
+          </div>
+          <button class="btn btn-secondary" type="submit">预览并生成确认单</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="ag-panel ag-canvas" aria-label="接入画布">
+      <header class="ag-panel-head">
+        <div>
+          <p class="ag-kicker">REAL OBJECTS</p>
+          <h2>工作区画布</h2>
+        </div>
+        <span id="canvasStage" class="badge badge-quiet">等待意图</span>
+      </header>
+      <div id="canvasBody" class="ag-canvas-body">
+        <div class="ag-empty">
+          <div class="ag-empty-mark">+</div>
+          <h3>先描述要接入什么</h3>
+          <p>画布只展示服务端真实返回的 Source、Preview、Asset 和 Confirmation，不展示聊天摘要。</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="ag-panel ag-trace" aria-label="工具轨迹">
+      <header class="ag-panel-head">
+        <div>
+          <p class="ag-kicker">AUDITABLE TRACE</p>
+          <h2>工具轨迹</h2>
+        </div>
+        <span id="traceCount" class="badge badge-quiet">0 次</span>
+      </header>
+      <div id="traceList" class="ag-trace-list">
+        <div class="ag-empty ag-empty-sm">
+          <p>还没有工具调用。每次读取、预览和写入都会记录名称、参数摘要、结果、耗时和 actor。</p>
+        </div>
+      </div>
+      <footer class="ag-trace-foot">
+        确认单绑定 actor、内容摘要和过期时间，只能使用一次。
+      </footer>
+    </aside>
+  </main>
+
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+  <script src="/assets/agent.js"></script>
+</body>
+</html>

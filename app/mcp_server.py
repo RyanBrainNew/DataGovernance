@@ -19,6 +19,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import ValidationError
 
 from app import config
+from app.agent_service import (
+    AgentService,
+    AgentSessionRepository,
+    ConfirmationRepository,
+    ToolTraceRepository,
+)
 from app.catalog import (
     CATALOG_VERSION,
     DATA_MODES,
@@ -53,9 +59,9 @@ server = MCPServer(
         "医院级别和范围阈值；再向用户收集医院名称、级别、负责人、起止日期、数据模式、"
         "系统范围和核心表数量。写入前必须复述将创建/修改的项目与范围，得到用户明确确认。"
         "如果范围超出 5 个系统、50–100 张表或 2 周，先解释影响，再让用户决定是否继续。"
-        "接入数据时先 register_file_source，再 preview_source 展示脱敏预览，"
-        "用 suggest_field_mapping 解释字段含义，得到用户明确确认后再 confirm_source_assets。"
-        "预览结果不能当作已落库；确认必须使用服务端返回的 preview_token。"
+        "接入数据时优先使用 prepare_source_import 生成脱敏预览、字段建议和 "
+        "confirmation_id；用户明确确认后再 commit_source_import。"
+        "预览结果不能当作已落库；确认单绑定 actor、内容和过期时间，只能使用一次。"
         "资产确认后再 run_checkup_scan，读取 list_findings 和 get_finding 解释问题；"
         "规则只能来自 get_rule_catalog，不能编造规则或直接生成 Finding。"
         "不要编造医院数据；不要替用户确认；不要绕过工具直接声称已创建。"
@@ -66,6 +72,12 @@ _database = Database(config.db_path())
 _database.migrate()
 _repo = ProjectRepository(_database)
 _sources = SourceRepository(_database)
+_confirmations = ConfirmationRepository(_database)
+_traces = ToolTraceRepository(_database)
+_sessions = AgentSessionRepository(_database)
+_agent = AgentService(
+    _database, _repo, _sources, _confirmations, _traces, _sessions
+)
 _scans = ScanRepository(_database, _sources)
 _reports = ReportRepository(_database, _scans)
 
@@ -98,8 +110,8 @@ def get_platform_manifest() -> dict:
             "收集医院、级别、负责人、周期、数据模式和系统范围",
             "创建 draft 项目并展示范围提示",
             "用户确认后 activate，范围冻结",
-            "register_file_source 登记文件/目录/SFTP，preview_source 脱敏预览",
-            "suggest_field_mapping 解释字段，用户确认后 confirm_source_assets",
+            "prepare_source_import 生成预览与 confirmation_id",
+            "用户确认后 commit_source_import 写入资产",
             "run_checkup_scan 执行规则，list_findings 查看问题，后续报告",
         ],
         "data_access": {
@@ -323,6 +335,76 @@ def suggest_field_mapping(
             project_id, source_id, relative_path.strip(), sheet_name.strip()
         )
     )
+
+
+@server.tool(
+    description=(
+        "两阶段接入的第一步：登记数据源并生成真实预览、资产建议和 confirmation_id。"
+        "该工具不会创建 Asset、Field，也不会启动扫描或报告。SFTP 仅接收环境变量名，"
+        "不接受明文密码。"
+    )
+)
+def prepare_source_import(
+    project_id: str,
+    name: str,
+    source_type: str,
+    path: str,
+    system: str = "",
+    owner: str = "",
+    sftp_host: str = "",
+    sftp_port: int = 22,
+    sftp_username: str = "",
+    credential_env: str = "",
+    private_key_path: str = "",
+    relative_path: str = "",
+    sheet_name: str = "",
+    limit: int = 20,
+    actor: str = "MCP Agent",
+) -> dict:
+    source = _guard(
+        lambda: SourceCreate.model_validate(
+            {
+                "name": name,
+                "source_type": source_type,
+                "path": path,
+                "system": system,
+                "owner": owner,
+                "sftp_host": sftp_host,
+                "sftp_port": sftp_port,
+                "sftp_username": sftp_username,
+                "credential_env": credential_env,
+                "private_key_path": private_key_path,
+                "relative_path": relative_path,
+                "sheet_name": sheet_name,
+                "limit": limit,
+            }
+        )
+    )
+    payload = source.model_dump() | {
+        "relative_path": relative_path,
+        "sheet_name": sheet_name,
+        "limit": max(1, min(limit, 20)),
+    }
+    return _guard(lambda: _agent.prepare_source(project_id, payload, actor))
+
+
+@server.tool(
+    description=(
+        "两阶段接入的第二步：使用 prepare_source_import 返回的 confirmation_id 写入资产。"
+        "confirmation_id 绑定 actor、预览内容和过期时间，只能使用一次。"
+    )
+)
+def commit_source_import(
+    confirmation_id: str,
+    actor: str = "MCP Agent",
+) -> dict:
+    return _guard(lambda: _agent.commit_source_import(confirmation_id, actor))
+
+
+@server.tool(description="读取确认单状态、摘要和过期时间，不返回内部预览令牌。")
+def get_agent_confirmation(confirmation_id: str) -> dict:
+    confirmation = _guard(lambda: _confirmations.get(confirmation_id))
+    return _agent._public_confirmation(confirmation)
 
 
 @server.tool(
@@ -598,8 +680,8 @@ def hospital_checkup_intake() -> str:
         "数据问题、手上有哪些数据（系统、CSV/Excel/SFTP、是否只读账号）。"
         "拿到信息后调用 get_platform_manifest，给出建议的 5 个系统与表数量范围；"
         "用户确认后再调用 create_checkup_project。创建后展示项目编号、范围提示和下一步；"
-        "项目启动后，调用 register_file_source 登记数据，preview_source 展示脱敏预览，"
-        "suggest_field_mapping 解释字段，用户确认后再 confirm_source_assets。"
+        "项目启动后，优先用 prepare_source_import 展示脱敏预览、字段建议并生成确认单，"
+        "用户确认后再 commit_source_import。"
     )
 
 

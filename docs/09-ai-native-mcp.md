@@ -1,7 +1,7 @@
 # AI-native 接入与 MCP 能力
 
-> 状态：方向原型 + MCP 项目/接入工具已落地
-> 关联：#1 项目工作区、#2 数据接入、#11 AI-native 编排、`prototype/agent.html`、`app/mcp_server.py`
+> 状态：#11 已完成：对话编排、真实画布、两阶段确认、工具轨迹和 MCP HTTP 冒烟均已落地
+> 关联：#1 项目工作区、#2 数据接入、#11 AI-native 编排、`web/agent.html`、`app/agent_service.py`、`app/mcp_server.py`
 
 ## 1. 问题：现在是“表单驱动”，不是 AI-native
 
@@ -41,7 +41,11 @@ MCP 让 Claude、Codex、院内助手或其他 agent 用同一套工具驱动体
 .venv\Scripts\python.exe -m app.mcp_server --http --port 8766
 ```
 
-HTTP 端点为 `http://127.0.0.1:8766/mcp`。v0 只监听 `127.0.0.1`，不做公网暴露。HTTP 模式的鉴权、来源限制和审计增强放到 #9。
+HTTP 端点为 `http://127.0.0.1:8766/mcp`。v0 只监听 `127.0.0.1`，不做公网暴露。冒烟验证：
+
+```powershell
+.venv\Scripts\python.exe research\tools\smoke_mcp_http.py
+```
 
 只安装 MCP 依赖（不装测试工具）：
 
@@ -82,6 +86,9 @@ Claude Desktop 配置示例（路径换成自己的仓库）：
 | `preview_source` | 读 | 前 20 行脱敏预览，返回一次性令牌 |
 | `suggest_field_mapping` | 读 | 字段 → 医疗标准字段/业务域 |
 | `confirm_source_assets` | 写 | 用 `preview_token` 写入 Asset/Field |
+| `prepare_source_import` | 写 | 登记 Source、生成真实预览和 `confirmation_id`，不创建 Asset |
+| `commit_source_import` | 写 | 使用确认单写入 Asset/Field，只能执行一次 |
+| `get_agent_confirmation` | 读 | 查询确认单状态、摘要和过期时间 |
 | `list_assets` / `get_asset` | 读 | 资产搜索和字段下钻 |
 
 资源：
@@ -106,18 +113,45 @@ Prompt：
 | `confirm_source_assets` | 写 | 只把确认后的字段/类型写成 Asset/Field；写审计 |
 | `list_assets` / `get_asset` | 读 | 搜索、筛选、字段详情 |
 
-当前 `preview_source` 返回的 `preview_token` 已经是最小可用的服务端确认门禁：绑定项目、数据源、范围和过期时间，只能使用一次。完整的对话编排、确认 UI 和工具轨迹仍在 #11。
+`prepare_source_import` 返回的 `confirmation_id` 是正式确认对象：绑定项目、actor、操作内容、内容摘要和过期时间，只能使用一次。`preview_token` 不再是外部 agent 需要直接处理的参数；它被封装在确认单里。
 
 ### 3.4 确认门禁
 
-写工具是 agent 最容易越界的地方。v0 的做法是“Prompt 要求 + 工具参数 + 审计”，下一步应升级为两阶段：
+写工具是 agent 最容易越界的地方。v0 已升级为两阶段：
 
 ```
-prepare_create_project(intent) -> preview + confirmation_id
-commit_create_project(confirmation_id) -> project
+prepare_source_import(source) -> preview + confirmation_id
+commit_source_import(confirmation_id) -> assets
 ```
 
-这样“确认”本身也是服务端对象，能记录谁在什么时候确认了什么，而不是只依赖模型自觉。扫描、报告发布、批量整改同理。
+确认本身是服务端对象，记录谁在什么时候确认了什么，而不是只依赖模型自觉。actor 不匹配、过期、内容摘要不一致和重复提交都会被服务端拒绝。
+
+### 3.5 内置接入工作区
+
+`/agent` 是可直接运行的 AI 接入工作区：
+
+- 左侧：自然语言收集系统、路径和接入方式；模型不可用时可用手工表单降级。
+- 中间：展示真实 Source、Preview、字段建议、确认单和已写入 Asset。
+- 右侧：展示服务端工具轨迹，包含名称、读写类型、参数摘要、结果、耗时和 actor。
+- 确认按钮调用 `POST /api/agent/confirmations/{id}/commit`；提交前资产数为 0。
+
+相关接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/agent/examples` | 合成数据路径 |
+| `POST` | `/api/agent/sessions` | 创建接入对话 |
+| `POST` | `/api/agent/sessions/{id}/messages` | 发送意图 |
+| `POST` | `/api/agent/prepare` | 手工表单生成预览和确认单 |
+| `GET` | `/api/agent/confirmations/{id}` | 查询确认单 |
+| `POST` | `/api/agent/confirmations/{id}/commit` | 确认写入资产 |
+| `GET` | `/api/agent/trace` | 查询工具轨迹 |
+
+浏览器端到端验收：
+
+```powershell
+.venv\Scripts\python.exe -m pytest tests\test_ui_agent.py -q
+```
 
 ## 4. 审计与身份
 
@@ -140,7 +174,7 @@ commit_create_project(confirmation_id) -> project
 | M1（#2，已完成） | 文件/SFTP 工具、预览、字段确认、资产查询 | 用 `sample-data/csv` 通过 MCP 导入 12 张表 |
 | M2（#4/#5） | 扫描、问题、规则包工具 | 对话触发扫描，返回问题证据 |
 | M3（#7/#8） | 报告生成、只读报告页、交付确认 | 对话生成 3 页报告，客户只读查看 |
-| M4 | 内部助手里程碑：任意模型 + 工具确认 UI | 意图准确率、工具成功率、确认合规率 |
+| M4（已完成） | 内置接入工作区：对话 + 画布 + 轨迹 + 确认 UI | `tests/test_agent_api.py`、`tests/test_ui_agent.py` |
 
 ## 7. 非目标
 

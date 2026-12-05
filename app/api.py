@@ -6,6 +6,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 
+from app.agent_service import AgentService
 from app.catalog import (
     CATALOG_VERSION,
     DATA_MODES,
@@ -21,6 +22,9 @@ from app.rules import RULE_CATALOG_VERSION
 from app.scan_repository import ScanRepository
 from app.schemas import (
     ActivateRequest,
+    AgentMessageRequest,
+    AgentPrepareRequest,
+    AgentSessionCreate,
     ConfirmAssetsRequest,
     DeliveryConfirm,
     FindingUpdate,
@@ -56,6 +60,10 @@ def get_report_repo(request: Request) -> ReportRepository:
 
 def get_delivery_repo(request: Request) -> DeliveryRepository:
     return request.app.state.deliveries
+
+
+def get_agent_service(request: Request) -> AgentService:
+    return request.app.state.agent
 
 
 def get_actor(
@@ -619,4 +627,87 @@ def list_audit(
             for row in rows
         ]
     }
+
+
+@router.get("/agent/examples")
+def agent_examples(service: AgentService = Depends(get_agent_service)) -> dict:
+    return service.examples()
+
+
+@router.post("/agent/sessions", status_code=201)
+def create_agent_session(
+    payload: AgentSessionCreate,
+    service: AgentService = Depends(get_agent_service),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.create_session(payload.project_id, actor, tenant_id)
+
+
+@router.get("/agent/sessions/{session_id}")
+def get_agent_session(
+    session_id: str,
+    service: AgentService = Depends(get_agent_service),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.sessions.get(session_id, tenant_id)
+
+
+@router.post("/agent/sessions/{session_id}/messages")
+def agent_message(
+    session_id: str,
+    payload: AgentMessageRequest,
+    service: AgentService = Depends(get_agent_service),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.chats(session_id, payload.message, actor, tenant_id)
+
+
+@router.post("/agent/prepare", status_code=201)
+def agent_prepare(
+    payload: AgentPrepareRequest,
+    service: AgentService = Depends(get_agent_service),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.prepare_source_manual(
+        payload.project_id,
+        payload.source,
+        actor,
+        tenant_id,
+        payload.relative_path,
+        payload.sheet_name,
+        payload.limit,
+    )
+
+
+@router.get("/agent/confirmations/{confirmation_id}")
+def get_agent_confirmation(
+    confirmation_id: str,
+    service: AgentService = Depends(get_agent_service),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    confirmation = service.confirmations.get(confirmation_id, tenant_id)
+    return service._public_confirmation(confirmation)
+
+
+@router.post("/agent/confirmations/{confirmation_id}/commit")
+def commit_agent_confirmation(
+    confirmation_id: str,
+    service: AgentService = Depends(get_agent_service),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.commit_source_import(confirmation_id, actor, tenant_id)
+
+
+@router.get("/agent/trace")
+def agent_trace(
+    project_id: str = Query(min_length=1, max_length=64),
+    limit: int = Query(default=50, ge=1, le=200),
+    service: AgentService = Depends(get_agent_service),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.trace(project_id, limit, tenant_id)
 
