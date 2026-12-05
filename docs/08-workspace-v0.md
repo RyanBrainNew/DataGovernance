@@ -19,6 +19,7 @@
 uv venv .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 .venv\Scripts\python.exe -m app.main
+.venv\Scripts\python.exe -m app.seed
 .venv\Scripts\python.exe -m pytest
 ```
 

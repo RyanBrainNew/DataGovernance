@@ -35,6 +35,12 @@ uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 
 打开 `http://127.0.0.1:8000`。数据默认保存到 `data/checkup.db`，可用环境变量 `CHECKUP_DB_PATH` 覆盖；接口文档在 `http://127.0.0.1:8000/api/docs`。
 
+首次体验可以先写入三条演示项目（已有项目时不会重复写入）：
+
+```powershell
+.venv\Scripts\python.exe -m app.seed
+```
+
 ```powershell
 .venv\Scripts\python.exe -m pytest
 ```
