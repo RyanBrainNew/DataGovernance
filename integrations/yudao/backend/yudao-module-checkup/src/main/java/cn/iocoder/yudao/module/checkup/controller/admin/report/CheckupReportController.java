@@ -85,6 +85,24 @@ public class CheckupReportController {
                 .body(bytes);
     }
 
+    @PostMapping("/delivery")
+    @Operation(summary = "创建或获取客户只读交付链接")
+    @PreAuthorize("@ss.hasPermission('checkup:report:delivery')")
+    public CommonResult<JsonNode> createDelivery(@RequestBody ObjectNode body) {
+        String projectId = required(body, "project_id");
+        String reportId = required(body, "report_id");
+        return success(checkupServiceClient.createDelivery(projectId, reportId));
+    }
+
+    @GetMapping("/delivery")
+    @Operation(summary = "获得客户交付确认状态")
+    @PreAuthorize("@ss.hasPermission('checkup:report:query')")
+    public CommonResult<JsonNode> getDelivery(
+            @RequestParam("projectId") String projectId,
+            @RequestParam("reportId") String reportId) {
+        return success(checkupServiceClient.getDelivery(projectId, reportId));
+    }
+
     private String required(ObjectNode body, String field) {
         String value = body.path(field).asText(null);
         if (!StringUtils.hasText(value)) {

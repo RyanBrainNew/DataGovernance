@@ -27,6 +27,19 @@ export interface CheckupReport {
   created_at: string
 }
 
+export interface CheckupDelivery {
+  id: string
+  report_id: string
+  token: string
+  status: 'pending' | 'confirmed'
+  customer_name: string
+  customer_title: string
+  note: string
+  confirmed_at?: string
+  read_only_url: string
+  created_at: string
+}
+
 export const generateCheckupReport = (data: { project_id: string; scan_id?: string }) => {
   return request.post<CheckupReport>({ url: '/checkup/report/generate', data })
 }
@@ -56,5 +69,19 @@ export const downloadCheckupReportPdf = (projectId: string, id: string) => {
   return request.download<any>({
     url: '/checkup/report/pdf',
     params: { projectId, id }
+  })
+}
+
+export const createCheckupDelivery = (projectId: string, reportId: string) => {
+  return request.post<CheckupDelivery>({
+    url: '/checkup/report/delivery',
+    data: { project_id: projectId, report_id: reportId }
+  })
+}
+
+export const getCheckupDelivery = (projectId: string, reportId: string) => {
+  return request.get<CheckupDelivery>({
+    url: '/checkup/report/delivery',
+    params: { projectId, reportId }
   })
 }

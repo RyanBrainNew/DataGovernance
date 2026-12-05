@@ -73,6 +73,18 @@ def main() -> None:
         download.save_as(str(target))
         if target.read_bytes()[:4] != b"%PDF":
             raise SystemExit("下载文件不是 PDF")
+        page.get_by_role("button", name="客户交付").first.click()
+        dialog = page.locator(".el-dialog:visible")
+        dialog.wait_for(state="visible")
+        page.wait_for_timeout(1000)
+        link_value = dialog.locator("input").last.input_value()
+        if "客户只读交付" not in dialog.inner_text() or "/read/" not in link_value:
+            print("DIALOG", ascii(dialog.inner_text()[:800]))
+            print("LINK", link_value)
+            raise SystemExit("客户交付弹窗未显示只读链接")
+        page.screenshot(path=str(OUT / "yudao_report_delivery.png"), full_page=True)
+        dialog.get_by_role("button", name="关闭", exact=True).click()
+        page.wait_for_timeout(500)
         page.screenshot(path=str(OUT / "yudao_report.png"), full_page=True)
         print("downloaded", download.suggested_filename, target.stat().st_size)
         print("console errors", errors)

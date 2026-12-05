@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>客户只读报告 · 医院数据治理体检</title>
+  <style>
+    :root {
+      --teal: #0f766e;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 700; color: var(--teal); }
+    .brand small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+    .actions { display: flex; gap: 10px; }
+    button, .button {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      background: var(--teal);
+      color: #fff;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .button.ghost { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+    .hero { margin-bottom: 18px; }
+    .hero h1 { margin: 0 0 6px; font-size: 26px; }
+    .hero p { margin: 0; color: var(--muted); font-size: 13px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .chip {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .card span { display: block; color: var(--muted); font-size: 12px; }
+    .card b { display: block; margin-top: 6px; font-size: 24px; }
+    .danger { color: #dc2626; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    .report-frame {
+      width: 100%;
+      height: 1080px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .side { position: sticky; top: 86px; display: grid; gap: 14px; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .panel h2 { margin: 0 0 6px; font-size: 15px; }
+    .panel p { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 0 0 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 10px;
+      font: inherit;
+      font-size: 13px;
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    .primary { width: 100%; margin-top: 14px; justify-content: center; }
+    .confirmed { background: #f0fdf4; border-color: #bbf7d0; }
+    .confirmed h2 { color: #15803d; }
+    .confirmed p { color: #166534; }
+    .muted { color: var(--muted); }
+    .error {
+      max-width: 640px;
+      margin: 80px auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 28px;
+      text-align: center;
+    }
+    .error h1 { margin-top: 0; }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .side { position: static; }
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .report-frame { height: 760px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">澄源 · 医院数据治理体检<small>客户只读报告</small></div>
+    <div class="actions">
+      <a id="pdfLink" class="button ghost" href="#" download>下载 PDF</a>
+    </div>
+  </header>
+  <main id="root">
+    <div class="error"><h1>正在加载报告…</h1><p class="muted">请稍候</p></div>
+  </main>
+
+  <script>
+    const token = location.pathname.split('/').filter(Boolean).pop();
+    const root = document.getElementById('root');
+    const esc = (value) =>
+      String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+
+    function renderError(message) {
+      root.innerHTML = `<div class="error"><h1>链接不可用</h1><p class="muted">${esc(message)}</p></div>`;
+    }
+
+    async function load() {
+      const response = await fetch(`/api/delivery/${encodeURIComponent(token)}`);
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body?.error?.message || '交付链接无效或已失效');
+      }
+      const data = await response.json();
+      render(data);
+    }
+
+    function render(data) {
+      const summary = data.report.summary || {};
+      const high = summary.by_severity?.high ?? 0;
+      const medium = summary.by_severity?.medium ?? 0;
+      const confirmed = data.delivery.status === 'confirmed';
+      document.getElementById('pdfLink').href = data.pdf_url;
+      root.innerHTML = `
+        <section class="hero">
+          <h1>${esc(data.hospital_name)} · 数据治理体检报告</h1>
+          <p>本页面为只读交付页：仅展示报告与交付确认，不提供数据编辑、配置或原始数据访问。</p>
+          <div class="meta">
+            <span class="chip">项目 ${esc(data.project_id)}</span>
+            <span class="chip">周期 ${esc(data.period[0])} 至 ${esc(data.period[1])}</span>
+            <span class="chip">扫描 ${esc(data.report.scan_id)}</span>
+            <span class="chip">规则版本 ${esc(data.report.rule_catalog_version)}</span>
+          </div>
+        </section>
+        <section class="cards">
+          <div class="card"><span>质量得分</span><b>${esc(summary.score ?? '—')}</b></div>
+          <div class="card"><span>高 / 中优先级问题</span><b class="danger">${high} / ${medium}</b></div>
+          <div class="card"><span>资产 / 字段</span><b>${summary.assets ?? 0} / ${summary.fields ?? 0}</b></div>
+          <div class="card"><span>问题总数</span><b>${summary.findings ?? 0}</b></div>
+        </section>
+        <section class="layout">
+          <iframe class="report-frame" title="执行报告" src="${esc(data.html_url)}"></iframe>
+          <aside class="side">
+            <div class="panel ${confirmed ? 'confirmed' : ''}">
+              <h2>${confirmed ? '已确认收到' : '交付确认'}</h2>
+              ${confirmed ? `
+                <p>${esc(data.delivery.customer_name)} ${esc(data.delivery.customer_title)}<br/>
+                确认时间：${esc((data.delivery.confirmed_at || '').replace('T', ' ').slice(0, 16))}</p>
+                ${data.delivery.note ? `<p>备注：${esc(data.delivery.note)}</p>` : ''}
+                <p class="muted">确认后报告保持只读，不能再次修改。</p>
+              ` : `
+                <p>请医院确认人核对报告内容后签字确认。确认人和时间会写入审计。</p>
+                <label>确认人姓名</label>
+                <input id="customerName" maxlength="40" placeholder="请输入姓名" />
+                <label>职务 / 部门</label>
+                <input id="customerTitle" maxlength="60" placeholder="如：信息中心主任" />
+                <label>备注（可选）</label>
+                <textarea id="note" maxlength="500" placeholder="如：报告已收到，同意进入整改"></textarea>
+                <button class="primary" id="confirmBtn">确认已收到报告</button>
+              `}
+            </div>
+            <div class="panel">
+              <h2>只读说明</h2>
+              <p>本链接只能查看报告和下载 PDF；不能修改项目、规则、问题状态，也不能查看原始数据或敏感样例。</p>
+            </div>
+          </aside>
+        </section>
+      `;
+      if (!confirmed) {
+        document.getElementById('confirmBtn').addEventListener('click', confirmDelivery);
+      }
+    }
+
+    async function confirmDelivery() {
+      const button = document.getElementById('confirmBtn');
+      const customerName = document.getElementById('customerName').value.trim();
+      const customerTitle = document.getElementById('customerTitle').value.trim();
+      const note = document.getElementById('note').value.trim();
+      if (customerName.length < 2) {
+        alert('请填写确认人姓名');
+        return;
+      }
+      button.disabled = true;
+      button.textContent = '正在确认…';
+      try {
+        const response = await fetch(`/api/delivery/${encodeURIComponent(token)}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer_name: customerName,
+            customer_title: customerTitle,
+            note,
+          }),
+        });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body?.error?.message || '确认失败，请稍后重试');
+        }
+        render(await response.json());
+      } catch (error) {
+        alert(error.message);
+        button.disabled = false;
+        button.textContent = '确认已收到报告';
+      }
+    }
+
+    load().catch((error) => renderError(error.message));
+  </script>
+</body>
+</html>

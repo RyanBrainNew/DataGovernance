@@ -38,6 +38,8 @@ VALUES
 (910031, '生成报告', 'checkup:report:generate', 3, 1, 910030, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
 (910032, '下载报告', 'checkup:report:download', 3, 2, 910030, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910033, '客户交付', 'checkup:report:delivery', 3, 3, 910030, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -48,7 +50,7 @@ WITH grants AS (
            (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
                + ROW_NUMBER() OVER (ORDER BY r.role_id, m.id) AS new_id
     FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-    JOIN system_menu m ON m.id BETWEEN 910000 AND 910032
+    JOIN system_menu m ON m.id BETWEEN 910000 AND 910033
     WHERE NOT EXISTS (
         SELECT 1 FROM system_role_menu rm
         WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

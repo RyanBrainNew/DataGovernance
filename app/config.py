@@ -24,6 +24,10 @@ def data_dir() -> Path:
     return Path(configured).expanduser() if configured else DEFAULT_DATA_DIR
 
 
+def public_base_url() -> str:
+    return os.environ.get("CHECKUP_PUBLIC_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
 def internal_token() -> str:
     """芋道 BFF 调用本服务时使用的共享令牌；为空时不做校验（仅本地开发）。"""
     return os.environ.get("CHECKUP_INTERNAL_TOKEN", "")

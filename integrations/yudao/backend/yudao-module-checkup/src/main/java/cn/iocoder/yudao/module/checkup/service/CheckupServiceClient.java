@@ -323,6 +323,22 @@ public class CheckupServiceClient {
         }
     }
 
+    public JsonNode createDelivery(String projectId, String reportId) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/reports/" + reportId + "/delivery"),
+                null
+        );
+    }
+
+    public JsonNode getDelivery(String projectId, String reportId) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/reports/" + reportId + "/delivery"),
+                null
+        );
+    }
+
     private JsonNode request(HttpMethod method, String rawUrl, Object body, Object... uriVariables) {
         HttpHeaders headers = buildHeaders();
         HttpEntity<?> entity = new HttpEntity<>(body, headers);

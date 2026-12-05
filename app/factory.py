@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config
 from app.api import router
 from app.db import Database
+from app.delivery import DeliveryRepository
 from app.errors import AppError
 from app.repository import ProjectRepository
 from app.report import ReportRepository
@@ -30,6 +31,7 @@ def create_app(
     app.state.sources = SourceRepository(database)
     app.state.scans = ScanRepository(database, app.state.sources)
     app.state.reports = ReportRepository(database, app.state.scans)
+    app.state.deliveries = DeliveryRepository(database, app.state.reports)
     expected_token = config.internal_token() if internal_token is None else internal_token
 
     if expected_token:
@@ -37,7 +39,11 @@ def create_app(
         @app.middleware("http")
         async def check_internal_token(request: Request, call_next):
             path = request.url.path
-            if path.startswith("/api") and path != "/api/health":
+            if (
+                path.startswith("/api")
+                and path != "/api/health"
+                and not path.startswith("/api/delivery/")
+            ):
                 if request.headers.get("X-Checkup-Internal-Token") != expected_token:
                     return JSONResponse(
                         status_code=401,
@@ -107,6 +113,16 @@ def create_app(
     @app.get("/", include_in_schema=False)
     def index():
         return FileResponse(config.WEB_DIR / "index.html")
+
+    @app.get("/read/{token}", include_in_schema=False)
+    def delivery_page(token: str):
+        page = config.WEB_DIR / "delivery.html"
+        if not page.is_file():
+            return JSONResponse(
+                status_code=404,
+                content={"error": {"code": "DELIVERY_PAGE_NOT_FOUND", "message": "客户报告页不存在"}},
+            )
+        return FileResponse(page, media_type="text/html")
 
     return app
 

@@ -12,6 +12,7 @@ from app.catalog import (
     SCOPE_LIMITS,
     SYSTEMS,
 )
+from app.delivery import DeliveryRepository
 from app.repository import ProjectRepository
 from app.report import ReportRepository
 from app.rule_engine import rule_catalog
@@ -20,6 +21,7 @@ from app.scan_repository import ScanRepository
 from app.schemas import (
     ActivateRequest,
     ConfirmAssetsRequest,
+    DeliveryConfirm,
     FindingUpdate,
     ProjectCreate,
     ProjectUpdate,
@@ -49,6 +51,10 @@ def get_scan_repo(request: Request) -> ScanRepository:
 
 def get_report_repo(request: Request) -> ReportRepository:
     return request.app.state.reports
+
+
+def get_delivery_repo(request: Request) -> DeliveryRepository:
+    return request.app.state.deliveries
 
 
 def get_actor(
@@ -474,5 +480,79 @@ def get_report_pdf(
         path,
         media_type="application/pdf",
         filename=f"{report_id}.pdf",
+    )
+
+
+@router.post("/projects/{project_id}/reports/{report_id}/delivery", status_code=201)
+def create_delivery(
+    project_id: str,
+    report_id: str,
+    repo: DeliveryRepository = Depends(get_delivery_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.create_or_get(project_id, report_id, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/reports/{report_id}/delivery")
+def get_delivery(
+    project_id: str,
+    report_id: str,
+    repo: DeliveryRepository = Depends(get_delivery_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get(project_id, report_id, tenant_id)
+
+
+@router.get("/delivery/{token}")
+def delivery_payload(
+    token: str,
+    repo: DeliveryRepository = Depends(get_delivery_repo),
+) -> dict:
+    return repo.public_payload(token)
+
+
+@router.get("/delivery/{token}/html")
+def delivery_html(
+    token: str,
+    delivery_repo: DeliveryRepository = Depends(get_delivery_repo),
+    report_repo: ReportRepository = Depends(get_report_repo),
+) -> HTMLResponse:
+    delivery = delivery_repo.get_by_token(token)
+    path = report_repo.file_path(
+        delivery["project_id"], delivery["report_id"], "html", delivery["tenant_id"]
+    )
+    return HTMLResponse(content=path.read_text(encoding="utf-8"))
+
+
+@router.get("/delivery/{token}/pdf")
+def delivery_pdf(
+    token: str,
+    delivery_repo: DeliveryRepository = Depends(get_delivery_repo),
+    report_repo: ReportRepository = Depends(get_report_repo),
+) -> FileResponse:
+    delivery = delivery_repo.get_by_token(token)
+    path = report_repo.file_path(
+        delivery["project_id"], delivery["report_id"], "pdf", delivery["tenant_id"]
+    )
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=f"{delivery['report_id']}.pdf",
+    )
+
+
+@router.post("/delivery/{token}/confirm")
+def delivery_confirm(
+    token: str,
+    payload: DeliveryConfirm,
+    repo: DeliveryRepository = Depends(get_delivery_repo),
+) -> dict:
+    return repo.confirm(
+        token,
+        payload.customer_name,
+        payload.customer_title,
+        payload.note,
+        f"客户确认:{payload.customer_name}",
     )
 

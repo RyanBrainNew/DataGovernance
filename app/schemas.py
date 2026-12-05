@@ -284,3 +284,14 @@ class FindingUpdate(BaseModel):
 class ReportCreate(BaseModel):
     scan_id: str = Field(default="", max_length=64)
 
+
+class DeliveryConfirm(BaseModel):
+    customer_name: str = Field(min_length=2, max_length=40)
+    customer_title: str = Field(default="", max_length=60)
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("customer_name", "customer_title", "note", mode="before")
+    @classmethod
+    def strip_delivery_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
