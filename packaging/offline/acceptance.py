@@ -1,9 +1,10 @@
-"""单机离线验收：A1–A7 一键跑通，不需要启动 Web 服务。"""
+"""单机离线验收：A0–A7 一键跑通，不需要启动 Web 服务。"""
 
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -28,6 +29,7 @@ from app.factory import create_app  # noqa: E402
 
 CSV_DIR = ROOT / "sample-data" / "csv"
 SQLITE_DB = ROOT / "sample-data" / "hospital_demo.db"
+FIVE_SYSTEM_DIR = ROOT / "sample-data" / "five-systems"
 checks: list[dict] = []
 
 
@@ -106,6 +108,62 @@ def main() -> None:
     with TestClient(create_app(workdir / "acceptance.db", internal_token="")) as client:
         meta = client.get("/api/meta").json()
         check("系统目录可用", len(meta["systems"]) == 18, f"{len(meta['systems'])} 个系统")
+
+        manifest = json.loads(
+            (FIVE_SYSTEM_DIR / "manifest.json").read_text(encoding="utf-8")
+        )
+        check(
+            "A0 五系统仿真包",
+            set(manifest["systems"]) == {"HIS", "EMR", "LIS", "HDR", "INSURANCE"},
+        )
+        check(
+            "A0 字段字典与勘察表",
+            all(
+                (FIVE_SYSTEM_DIR / system / "field_dictionary.csv").is_file()
+                for system in manifest["systems"]
+            )
+            and (FIVE_SYSTEM_DIR / "docs" / "医院数据接入勘察表.xlsx").is_file(),
+        )
+        check(
+            "A0 预置问题可复核",
+            len(manifest["injected_issues"]) >= 10
+            and all(
+                issue["expected_rule_id"] and issue["evidence_file"] and issue["record_key"]
+                for issue in manifest["injected_issues"]
+            ),
+            f"{len(manifest['injected_issues'])} 个问题",
+        )
+        five_conn = sqlite3.connect(FIVE_SYSTEM_DIR / "hospital_five_system.db")
+        try:
+            five_tables = five_conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+            ).fetchone()[0]
+        finally:
+            five_conn.close()
+        check("A0 五系统 SQLite 12 张表", five_tables == 12, str(five_tables))
+
+        five_project = activate(client, base_payload("验收医院·五系统", "file"))
+        five_source = client.post(
+            f"/api/projects/{five_project['id']}/sources",
+            json={
+                "name": "HIS GBK 导出",
+                "system": "HIS",
+                "source_type": "directory",
+                "path": str(FIVE_SYSTEM_DIR / "HIS" / "data"),
+                "owner": "验收工程师",
+            },
+        ).json()
+        five_preview = client.post(
+            f"/api/projects/{five_project['id']}/sources/{five_source['id']}/preview",
+            json={"limit": 5},
+        ).json()
+        check(
+            "A0 文件接入可读 GBK/BOM",
+            len(five_preview["items"]) == 3
+            and {"gb18030", "utf-8-sig"} <= {
+                item["encoding"] for item in five_preview["items"]
+            },
+        )
 
         sqlite_project = activate(client, base_payload("验收医院·SQLite", "database"))
         sqlite_source = client.post(

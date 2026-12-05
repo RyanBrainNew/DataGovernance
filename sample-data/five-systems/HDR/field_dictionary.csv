@@ -1,0 +1,8 @@
+﻿system,table,field,business_name,data_type,nullable,sensitivity,owner,note
+HDR,hdr_homepage,visit_id,就诊号,text,否,medium,病案室,首页主键之一
+HDR,hdr_homepage,primary_diagnosis_code,主要诊断编码,text,否,medium,病案室,ICD-10
+HDR,hdr_homepage,primary_operation_code,主要手术编码,text,是,medium,病案室,ICD-9-CM-3
+HDR,hdr_homepage,length_of_stay,住院天数,integer,否,low,病案室,应与日期差一致
+HDR,hdr_homepage,total_cost,住院总费用,decimal,否,medium,财务处,需与结算一致
+HDR,hdr_diagnosis,diagnosis_code,诊断编码,text,否,medium,病案室,诊断列表
+HDR,surgery_anesthesia,operation_start,手术开始时间,datetime,否,medium,手术室,必须落在住院期间

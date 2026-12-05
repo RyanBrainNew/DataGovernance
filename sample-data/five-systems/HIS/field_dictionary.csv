@@ -1,0 +1,12 @@
+﻿system,table,field,business_name,data_type,nullable,sensitivity,owner,note
+HIS,patient_master,patient_id,患者主索引号,text,否,medium,信息中心,院内唯一
+HIS,patient_master,empi_id,主索引 ID,text,是,medium,信息中心,跨系统患者匹配
+HIS,patient_master,name,患者姓名,text,否,high,信息中心,直接标识符
+HIS,patient_master,id_card,身份证号,text,是,high,信息中心,直接标识符
+HIS,patient_master,phone,联系电话,text,是,high,信息中心,直接标识符
+HIS,patient_master,birth_date,出生日期,date,否,high,信息中心,年龄校验依据
+HIS,visit,visit_id,就诊号,text,否,medium,信息中心,住院与门诊关联键
+HIS,visit,patient_id,患者主索引号,text,否,medium,信息中心,关联患者主索引
+HIS,visit,admit_date,入院日期,date,否,medium,医务处,核心日期
+HIS,visit,discharge_date,出院日期,date,是,medium,医务处,在院患者可为空
+HIS,visit,diagnosis_code,主要诊断编码,text,是,medium,病案室,需与首页核对

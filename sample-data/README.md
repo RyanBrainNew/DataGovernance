@@ -2,6 +2,8 @@
 
 > 全部数据为合成数据，不含真实患者信息。姓名、身份证号、病历号、电话、地址均为示例，不可用于真实身份识别。
 
+更接近医院现场导出方式的五系统仿真包见 `five-systems/README.md`：按 HIS、EMR、LIS、病案首页、医保分目录，包含 GBK、UTF-8 BOM、分号分隔、多 Sheet Excel、SQLite 和模拟 SFTP。
+
 ## 1. 这个数据包解决什么问题
 
 没有医院数据源时，仍然可以验证：
@@ -92,7 +94,7 @@ jdbc:sqlite:file:C:\path\to\sample-data\hospital_demo.db?mode=ro
 ### 第一层：连接与元数据
 
 - 能否连接 SQLite；
-- 能否识别 11 张表；
+- 能否识别 12 张表；
 - 能否识别每张表的字段、类型、行数；
 - 能否生成资产目录。
 

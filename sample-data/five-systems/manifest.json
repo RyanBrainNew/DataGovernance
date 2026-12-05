@@ -1,0 +1,344 @@
+{
+  "project": "医院五系统数据治理仿真包",
+  "version": "1.0.0",
+  "disclaimer": "全部为合成数据，不含真实患者信息。厂商名称仅用于接入讨论，需现场核实。",
+  "database": "hospital_five_system.db",
+  "systems": {
+    "HIS": {
+      "name": "医院信息系统（HIS）",
+      "directory": "HIS",
+      "common_vendors": "东华医为、卫宁健康、创业慧康等（现场核实）",
+      "tables": [
+        "patient_master",
+        "visit",
+        "outpatient_visit"
+      ],
+      "readme": "HIS/README.md",
+      "field_dictionary": "HIS/field_dictionary.csv"
+    },
+    "EMR": {
+      "name": "电子病历系统（EMR）",
+      "directory": "EMR",
+      "common_vendors": "嘉和美康、海泰医疗、东华医为等（现场核实）",
+      "tables": [
+        "progress_note",
+        "emr_diagnosis"
+      ],
+      "readme": "EMR/README.md",
+      "field_dictionary": "EMR/field_dictionary.csv"
+    },
+    "LIS": {
+      "name": "检验信息系统（LIS）",
+      "directory": "LIS",
+      "common_vendors": "瑞美、杏和、智方等（现场核实）",
+      "tables": [
+        "lab_result",
+        "lab_item_dict"
+      ],
+      "readme": "LIS/README.md",
+      "field_dictionary": "LIS/field_dictionary.csv"
+    },
+    "HDR": {
+      "name": "病案首页系统",
+      "directory": "HDR",
+      "common_vendors": "医院病案统计系统或 HIM 厂商（现场核实）",
+      "tables": [
+        "hdr_homepage",
+        "hdr_diagnosis",
+        "surgery_anesthesia"
+      ],
+      "readme": "HDR/README.md",
+      "field_dictionary": "HDR/field_dictionary.csv"
+    },
+    "INSURANCE": {
+      "name": "医保结算清单",
+      "directory": "INSURANCE",
+      "common_vendors": "医院医保接口/银海等医保厂商（现场核实）",
+      "tables": [
+        "billing_settlement",
+        "billing_fee_detail"
+      ],
+      "readme": "INSURANCE/README.md",
+      "field_dictionary": "INSURANCE/field_dictionary.csv"
+    }
+  },
+  "files": [
+    {
+      "system": "HIS",
+      "path": "HIS/data/patient_master.csv",
+      "rows": 20,
+      "encoding": "utf-8-sig",
+      "delimiter": ","
+    },
+    {
+      "system": "HIS",
+      "path": "HIS/data/visit.csv",
+      "rows": 25,
+      "encoding": "gb18030",
+      "delimiter": ","
+    },
+    {
+      "system": "HIS",
+      "path": "HIS/data/outpatient_visit.csv",
+      "rows": 8,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    {
+      "system": "EMR",
+      "path": "EMR/data/progress_note.csv",
+      "rows": 15,
+      "encoding": "utf-8-sig",
+      "delimiter": ","
+    },
+    {
+      "system": "EMR",
+      "path": "EMR/data/emr_diagnosis.csv",
+      "rows": 15,
+      "encoding": "gb18030",
+      "delimiter": ","
+    },
+    {
+      "system": "LIS",
+      "path": "LIS/data/lab_result.csv",
+      "rows": 30,
+      "encoding": "utf-8-sig",
+      "delimiter": ","
+    },
+    {
+      "system": "LIS",
+      "path": "LIS/data/lab_item_dict.csv",
+      "rows": 4,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    {
+      "system": "HDR",
+      "path": "HDR/data/hdr_homepage.csv",
+      "rows": 15,
+      "encoding": "utf-8-sig",
+      "delimiter": ","
+    },
+    {
+      "system": "HDR",
+      "path": "HDR/data/hdr_diagnosis.csv",
+      "rows": 20,
+      "encoding": "gb18030",
+      "delimiter": ","
+    },
+    {
+      "system": "HDR",
+      "path": "HDR/data/surgery_anesthesia.csv",
+      "rows": 12,
+      "encoding": "utf-8",
+      "delimiter": ","
+    },
+    {
+      "system": "INSURANCE",
+      "path": "INSURANCE/data/billing_settlement.csv",
+      "rows": 15,
+      "encoding": "gb18030",
+      "delimiter": ";"
+    },
+    {
+      "system": "INSURANCE",
+      "path": "INSURANCE/data/billing_fee_detail.csv",
+      "rows": 45,
+      "encoding": "utf-8-sig",
+      "delimiter": ","
+    },
+    {
+      "system": "HDR",
+      "path": "HDR/data/病案首页导出.xlsx",
+      "rows": 15,
+      "encoding": "excel",
+      "sheets": [
+        "首页",
+        "诊断",
+        "手术"
+      ]
+    }
+  ],
+  "sftp": {
+    "directory": "sftp",
+    "layout": "sftp/{system}/2026-11/{filename}",
+    "note": "模拟医院按系统、月份推送导出文件；真实接入需确认账号、目录、文件锁和重试约定。"
+  },
+  "documents": {
+    "intake_workbook": "docs/医院数据接入勘察表.xlsx",
+    "one_page": "docs/向医院要什么数据.md",
+    "validation_queries": "validation_queries.sql"
+  },
+  "injected_issues": [
+    {
+      "id": "duplicate_patient",
+      "system": "HIS",
+      "evidence_file": "HIS/data/patient_master.csv",
+      "record_key": "P0001/P0002",
+      "field": "id_card",
+      "expected_rule_id": "GEN-002",
+      "expected_rule": "业务唯一键唯一",
+      "description": "两个患者主索引共享同一身份证号"
+    },
+    {
+      "id": "missing_discharge_date",
+      "system": "HIS",
+      "evidence_file": "HIS/data/visit.csv",
+      "record_key": "V00003",
+      "field": "discharge_date",
+      "expected_rule_id": "GEN-004",
+      "expected_rule": "核心日期非空",
+      "description": "出院日期为空"
+    },
+    {
+      "id": "invalid_date_order",
+      "system": "HIS",
+      "evidence_file": "HIS/data/visit.csv",
+      "record_key": "V00002",
+      "field": "admit_date,discharge_date",
+      "expected_rule_id": "GEN-005",
+      "expected_rule": "日期逻辑",
+      "description": "出院日期早于入院日期"
+    },
+    {
+      "id": "missing_primary_diagnosis",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_diagnosis.csv",
+      "record_key": "V00003/V00008/V00014",
+      "field": "diagnosis_code",
+      "expected_rule_id": "HDR-001",
+      "expected_rule": "主要诊断编码缺失",
+      "description": "主要诊断编码为空"
+    },
+    {
+      "id": "invalid_icd",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_diagnosis.csv",
+      "record_key": "V00005",
+      "field": "diagnosis_code",
+      "expected_rule_id": "HDR-002",
+      "expected_rule": "主要诊断编码格式/字典异常",
+      "description": "C34 编码过短"
+    },
+    {
+      "id": "unit_inconsistent",
+      "system": "LIS",
+      "evidence_file": "LIS/data/lab_result.csv",
+      "record_key": "WBC/HGB/CREA",
+      "field": "unit",
+      "expected_rule_id": "GEN-011",
+      "expected_rule": "单位一致性",
+      "description": "同项目同时出现两套单位"
+    },
+    {
+      "id": "drg_missing",
+      "system": "INSURANCE",
+      "evidence_file": "INSURANCE/data/billing_settlement.csv",
+      "record_key": "S00004/S00011",
+      "field": "drg_code",
+      "expected_rule_id": "HDR-007",
+      "expected_rule": "DRG/DIP 编码缺失",
+      "description": "结算清单缺少 DRG/DIP 编码"
+    },
+    {
+      "id": "billing_total_detail_mismatch",
+      "system": "INSURANCE",
+      "evidence_file": "INSURANCE/data/billing_settlement.csv + billing_fee_detail.csv",
+      "record_key": "S00003/S00009",
+      "field": "total_cost,amount",
+      "expected_rule_id": "GEN-017",
+      "expected_rule": "费用总额 vs 明细",
+      "description": "总费用与费用明细汇总不一致"
+    },
+    {
+      "id": "insurance_pay_mismatch",
+      "system": "INSURANCE",
+      "evidence_file": "INSURANCE/data/billing_settlement.csv",
+      "record_key": "S00011",
+      "field": "total_cost,insurance_pay,self_pay",
+      "expected_rule_id": "HDR-006",
+      "expected_rule": "医保支付+个人自付≠总费用",
+      "description": "医保支付加个人自付不等于总费用"
+    },
+    {
+      "id": "homepage_missing_operation",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv + surgery_anesthesia.csv",
+      "record_key": "V00006",
+      "field": "primary_operation_code",
+      "expected_rule_id": "HDR-003",
+      "expected_rule": "主要手术编码缺失",
+      "description": "有手术记录但首页主要手术编码为空"
+    },
+    {
+      "id": "homepage_dates",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv + HIS/data/visit.csv",
+      "record_key": "V00002",
+      "field": "admit_date,discharge_date",
+      "expected_rule_id": "HDR-004",
+      "expected_rule": "入院/出院日期与 HIS 不一致",
+      "description": "首页日期与 HIS 住院日期不一致"
+    },
+    {
+      "id": "homepage_los",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv",
+      "record_key": "V00003",
+      "field": "length_of_stay",
+      "expected_rule_id": "HDR-005",
+      "expected_rule": "住院天数与日期差不一致",
+      "description": "住院天数与日期差计算值不一致"
+    },
+    {
+      "id": "homepage_diagnosis_mismatch",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv + INSURANCE/data/billing_settlement.csv",
+      "record_key": "V00008",
+      "field": "primary_diagnosis_code,diagnosis_code",
+      "expected_rule_id": "HDR-008",
+      "expected_rule": "首页与结算清单主要诊断不一致",
+      "description": "首页与结算清单主要诊断不同"
+    },
+    {
+      "id": "homepage_cost_mismatch",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv + INSURANCE/data/billing_settlement.csv",
+      "record_key": "V00007",
+      "field": "total_cost",
+      "expected_rule_id": "HDR-009",
+      "expected_rule": "首页与结算清单总费用不一致",
+      "description": "首页总费用与结算清单不一致"
+    },
+    {
+      "id": "surgery_outside_stay",
+      "system": "HDR",
+      "evidence_file": "HDR/data/surgery_anesthesia.csv + HIS/data/visit.csv",
+      "record_key": "V00012",
+      "field": "operation_start",
+      "expected_rule_id": "HDR-010",
+      "expected_rule": "手术日期不在住院期间",
+      "description": "手术日期不在住院期间"
+    },
+    {
+      "id": "age_mismatch",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv + HIS/data/patient_master.csv",
+      "record_key": "V00010",
+      "field": "age,birth_date",
+      "expected_rule_id": "HDR-011",
+      "expected_rule": "年龄与出生日期不一致",
+      "description": "首页年龄比出生日期计算值大 10 岁"
+    },
+    {
+      "id": "discharge_mismatch",
+      "system": "HDR",
+      "evidence_file": "HDR/data/hdr_homepage.csv",
+      "record_key": "V00001",
+      "field": "discharge_disposition,death_flag",
+      "expected_rule_id": "HDR-012",
+      "expected_rule": "离院方式与死亡/转院记录不一致",
+      "description": "离院方式为死亡但死亡标记为否"
+    }
+  ]
+}

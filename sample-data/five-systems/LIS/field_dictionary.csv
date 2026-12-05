@@ -1,0 +1,6 @@
+﻿system,table,field,business_name,data_type,nullable,sensitivity,owner,note
+LIS,lab_result,report_id,检验报告号,text,否,medium,检验科,报告唯一标识
+LIS,lab_result,item_code,检验项目编码,text,否,low,检验科,对接项目字典
+LIS,lab_result,result_value,检验结果值,text,是,high,检验科,结合单位解释
+LIS,lab_result,unit,结果单位,text,否,low,检验科,必须与字典一致
+LIS,lab_result,reference_range,参考区间,text,是,low,检验科,缺省时影响判读

@@ -1,6 +1,6 @@
 # 医疗数据治理产品研究
 
-本仓库包含九部分内容：
+本仓库包含十部分内容：
 
 1. **颐邦科技竞品拆解**：基于公开官网、汇报材料和招投标信息，还原其产品矩阵、技术路线与商业路径。
 2. **产品方向草案**：从“高质量数据集工具链”转向“医疗数据治理平台”的定位、架构、MVP 与 90 天推进方案。
@@ -10,7 +10,8 @@
 6. **数据接入与资产元数据 v0.1**：CSV/Excel/目录/SFTP 接入、脱敏预览、字段映射建议和资产确认。
 7. **规则扫描与问题工作流 v0.1**：SQLite/MySQL/PostgreSQL 只读连接器、32 条规则、问题状态流转和审计。
 8. **执行报告 v0**：3 页正文 + 完整问题附录，HTML/PDF 导出。
-9. **单机离线交付包 v0.1**：内置 Python 依赖、启动脚本、合成数据和 A1–A7 验收，断网环境可直接演示。
+9. **单机离线交付包 v0.1**：内置 Python 依赖、启动脚本、合成数据和 A0–A7 验收，断网环境可直接演示。
+10. **五系统医院数据仿真包**：HIS/EMR/LIS/病案首页/医保五套目录，覆盖 GBK、BOM、多 Sheet Excel、SQLite 和模拟 SFTP。
 
 ## 快速入口
 
@@ -25,6 +26,7 @@
 - 体检包 v0 PRD：`docs/06-prd-checkup-v0.md`
 - 规则目录 v0：`docs/07-rule-catalog-v0.md`
 - 合成医院数据包：`sample-data/README.md`
+- 五系统仿真包：`sample-data/five-systems/README.md`
 - 公开资料索引：`research/sources.md`
 - 项目工作区实现说明：`docs/08-workspace-v0.md`
 - AI-native 接入与 MCP：`docs/09-ai-native-mcp.md`

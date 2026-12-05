@@ -1,0 +1,7 @@
+﻿system,table,field,business_name,data_type,nullable,sensitivity,owner,note
+EMR,progress_note,note_id,病历文书号,text,否,medium,病案室,文书唯一标识
+EMR,progress_note,visit_id,就诊号,text,否,medium,病案室,关联 HIS 就诊
+EMR,progress_note,chief_complaint,主诉,text,是,high,临床科室,病历自由文本
+EMR,progress_note,present_illness,现病史,text,是,high,临床科室,病历自由文本
+EMR,progress_note,diagnosis,病历诊断,text,是,medium,病案室,需结构化映射
+EMR,emr_diagnosis,diagnosis_code,诊断编码,text,是,medium,病案室,临床诊断编码

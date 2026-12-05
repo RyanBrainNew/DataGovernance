@@ -7,12 +7,12 @@ checkup-offline-v0.1/
   app/                 FastAPI 体检微服务
   web/                 独立工作区 + 客户只读页
   prototype/           产品原型
-  sample-data/         合成医院数据（12 张表）
+  sample-data/         合成医院数据（12 张表 + 五系统仿真包）
   docs/                产品/规则/交付文档
   wheelhouse/          离线 Python 依赖
   start.ps1            Windows 启动
   start.sh             Linux 启动
-  acceptance.py        A1–A7 验收脚本
+  acceptance.py        A0–A7 验收脚本
   acceptance.ps1       Windows 验收入口
 ```
 
@@ -85,6 +85,7 @@ Windows：
 
 验收覆盖：
 
+- A0 五系统仿真包：五个系统目录、字段字典、勘察表、SQLite、GBK/BOM 文件接入；
 - A1 合成 SQLite：12 张表、扫描完成；
 - A2 合成 CSV：12 个资产、同样扫描；
 - A3 预置问题命中 ≥8 类，12 条 HDR 规则全部命中，问题要素完整、无原始 PHI；

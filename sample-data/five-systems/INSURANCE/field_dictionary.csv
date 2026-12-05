@@ -1,0 +1,9 @@
+﻿system,table,field,business_name,data_type,nullable,sensitivity,owner,note
+INSURANCE,billing_settlement,settlement_id,结算单号,text,否,medium,医保办,结算唯一标识
+INSURANCE,billing_settlement,drg_code,DRG/DIP 编码,text,是,medium,医保办,结算分组结果
+INSURANCE,billing_settlement,total_cost,结算总费用,decimal,否,medium,医保办,与首页、明细核对
+INSURANCE,billing_settlement,insurance_pay,医保支付金额,decimal,否,medium,医保办,金额一致性
+INSURANCE,billing_settlement,self_pay,个人自付金额,decimal,否,medium,医保办,金额一致性
+INSURANCE,billing_fee_detail,settlement_id,结算单号,text,否,medium,医保办,关联结算
+INSURANCE,billing_fee_detail,item_code,费用项目编码,text,否,low,财务处,收费项目字典
+INSURANCE,billing_fee_detail,amount,明细金额,decimal,否,medium,财务处,汇总后应等于总费用
