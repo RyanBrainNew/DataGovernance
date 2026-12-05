@@ -12,11 +12,15 @@ from app.catalog import (
     SYSTEMS,
 )
 from app.repository import ProjectRepository
+from app.rule_engine import rule_catalog
+from app.rules import RULE_CATALOG_VERSION
+from app.scan_repository import ScanRepository
 from app.schemas import (
     ActivateRequest,
     ConfirmAssetsRequest,
     ProjectCreate,
     ProjectUpdate,
+    ScanCreate,
     SourceCreate,
     SourceMappingRequest,
     SourcePreviewRequest,
@@ -33,6 +37,10 @@ def get_repo(request: Request) -> ProjectRepository:
 
 def get_source_repo(request: Request) -> SourceRepository:
     return request.app.state.sources
+
+
+def get_scan_repo(request: Request) -> ScanRepository:
+    return request.app.state.scans
 
 
 def get_actor(
@@ -200,6 +208,16 @@ def preview_source(
     )
 
 
+@router.post("/projects/{project_id}/sources/{source_id}/test")
+def test_source_connection(
+    project_id: str,
+    source_id: str,
+    repo: SourceRepository = Depends(get_source_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.test_connection(project_id, source_id, tenant_id)
+
+
 @router.post("/projects/{project_id}/sources/{source_id}/mapping")
 def source_mapping(
     project_id: str,
@@ -274,4 +292,87 @@ def get_asset(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     return repo.get_asset(project_id, asset_id, tenant_id)
+
+
+@router.get("/rules")
+def rules() -> dict:
+    return {"version": RULE_CATALOG_VERSION, "items": rule_catalog()}
+
+
+@router.post("/projects/{project_id}/scans")
+def run_scan(
+    project_id: str,
+    payload: ScanCreate,
+    repo: ScanRepository = Depends(get_scan_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.run_now(project_id, payload.rule_ids, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/scans")
+def list_scans(
+    project_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    items, total = repo.list_scans(project_id, limit, offset, tenant_id)
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/projects/{project_id}/scans/{scan_id}")
+def get_scan(
+    project_id: str,
+    scan_id: str,
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get_scan(project_id, scan_id, tenant_id)
+
+
+@router.get("/projects/{project_id}/scans/{scan_id}/runs")
+def list_rule_runs(
+    project_id: str,
+    scan_id: str,
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return {"items": repo.list_rule_runs(project_id, scan_id, tenant_id)}
+
+
+@router.get("/projects/{project_id}/findings")
+def list_findings(
+    project_id: str,
+    scan_id: str = Query(default="", max_length=64),
+    severity: str = Query(default="", max_length=20),
+    status: str = Query(default="", max_length=30),
+    rule_id: str = Query(default="", max_length=20),
+    q: str = Query(default="", max_length=80),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    items, total, stats = repo.list_findings(
+        project_id, scan_id, severity, status, rule_id, q, limit, offset, tenant_id
+    )
+    return {
+        "items": items,
+        "total": total,
+        "stats": stats,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/projects/{project_id}/findings/{finding_id}")
+def get_finding(
+    project_id: str,
+    finding_id: str,
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get_finding(project_id, finding_id, tenant_id)
 

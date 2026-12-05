@@ -5,9 +5,9 @@ export interface CheckupSource {
   project_id: string
   name: string
   system: string
-  source_type: 'file' | 'directory' | 'sftp'
+  source_type: 'file' | 'directory' | 'sftp' | 'database'
   source_type_label: string
-  access_mode: 'local' | 'sftp'
+  access_mode: 'local' | 'sftp' | 'database'
   path: string
   owner: string
   status: 'pending' | 'connected' | 'failed'
@@ -108,6 +108,13 @@ export const createCheckupSource = (data: any) => {
 
 export const previewCheckupSource = (data: any) => {
   return request.post<CheckupPreviewResponse>({ url: '/checkup/source/preview', data })
+}
+
+export const testCheckupSource = (data: { project_id: string; source_id: string }) => {
+  return request.post<any>({
+    url: `/checkup/source/test`,
+    data
+  })
 }
 
 export const suggestCheckupMapping = (data: any) => {

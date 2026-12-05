@@ -43,6 +43,10 @@ def suggest_mapping(
     sheet_name: str = "",
 ) -> dict:
     preview = preview_source(source, relative_path, sheet_name, limit=20)
+    return suggest_mapping_from_preview(preview, source["id"])
+
+
+def suggest_mapping_from_preview(preview: dict, source_id: str) -> dict:
     if not preview["items"]:
         raise AppError(
             422,
@@ -63,13 +67,24 @@ def suggest_mapping(
 
         fields.append(suggestion | {"mapping": suggest_field(field["name"])})
     return {
-        "source_id": source["id"],
+        "source_id": source_id,
         "relative_path": item["relative_path"],
         "sheet_name": item["sheet_name"],
         "technical_name": item["technical_name"],
         "asset_suggestion": suggest_asset(item["technical_name"], item["relative_path"]),
         "fields": fields,
     }
+
+
+def read_source_table(
+    source: dict,
+    relative_path: str,
+    sheet_name: str = "",
+) -> dict:
+    """读取资产原始行，仅供服务端规则引擎使用，不对外返回原始样例。"""
+    if source["access_mode"] == "sftp":
+        return _read_sftp_table(source, relative_path.strip(), sheet_name.strip())
+    return _read_local_table(source, relative_path.strip(), sheet_name.strip())
 
 
 def _preview_local(source: dict, relative_path: str, sheet_name: str, limit: int) -> dict:
@@ -104,6 +119,36 @@ def _preview_local(source: dict, relative_path: str, sheet_name: str, limit: int
         except Exception as exc:
             errors.append({"file": _display_path(base, path), "message": f"读取失败：{exc}"})
     return {"items": items, "errors": errors}
+
+
+def _read_local_table(source: dict, relative_path: str, sheet_name: str) -> dict:
+    base = Path(source["path"]).expanduser()
+    if source["source_type"] == "file":
+        path = base
+    else:
+        candidate = (base / relative_path).resolve()
+        if not candidate.is_relative_to(base.resolve()):
+            raise AppError(422, "SOURCE_PATH_INVALID", "相对路径不能跳出数据源目录")
+        path = candidate
+    if not path.is_file():
+        raise AppError(422, "SOURCE_PATH_NOT_FOUND", f"文件不存在：{path}")
+    if path.stat().st_size > MAX_FILE_BYTES:
+        raise AppError(422, "SOURCE_FILE_TOO_LARGE", f"文件超过 {MAX_FILE_BYTES // 1024 // 1024}MB")
+    data = path.read_bytes()
+    return _read_bytes_table(data, relative_path or path.name, sheet_name)
+
+
+def _read_sftp_table(source: dict, relative_path: str, sheet_name: str) -> dict:
+    config = source.get("config") or {}
+    remote_path = source["path"].rstrip("/")
+    if source["source_type"] != "file":
+        remote_path = posixpath.join(remote_path, relative_path)
+    with _sftp_connection(config) as sftp:
+        if not stat.S_ISREG(sftp.stat(remote_path).st_mode):
+            raise AppError(422, "SOURCE_PATH_INVALID", f"SFTP 资产不是普通文件：{remote_path}")
+        with sftp.open(remote_path, "rb") as handle:
+            data = handle.read()
+    return _read_bytes_table(data, relative_path or posixpath.basename(remote_path), sheet_name)
 
 
 def _read_local_file(base: Path, path: Path, sheet_name: str, limit: int) -> list[dict]:
@@ -217,6 +262,81 @@ def _read_bytes(data: bytes, relative_path: str, sheet_name: str, limit: int) ->
     if suffix in {".xlsx", ".xlsm", ".xls"}:
         return _read_excel(data, relative_path, sheet_name, limit)
     return [_read_csv(data, relative_path, limit)]
+
+
+def _read_bytes_table(data: bytes, relative_path: str, sheet_name: str) -> dict:
+    suffix = Path(relative_path).suffix.lower()
+    if suffix in {".xlsx", ".xlsm", ".xls"}:
+        return _read_excel_table(data, relative_path, sheet_name)
+    return _read_csv_table(data, relative_path)
+
+
+def _read_csv_table(data: bytes, relative_path: str) -> dict:
+    text, _ = _decode_bytes(data)
+    delimiter = _detect_delimiter(text)
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+    iterator = iter(reader)
+    try:
+        first = _row_values(next(iterator))
+    except StopIteration as exc:
+        raise AppError(422, "SOURCE_FILE_EMPTY", f"文件为空：{relative_path}") from exc
+    if _looks_like_data_row(first):
+        headers = [f"column_{index + 1}" for index in range(len(first))]
+        data_rows = itertools.chain([first], iterator)
+    else:
+        headers = _normalize_headers(first)
+        data_rows = iterator
+    rows = []
+    for row in data_rows:
+        values = _row_values(row)
+        values = values[:len(headers)] + [""] * max(0, len(headers) - len(values))
+        rows.append(dict(zip(headers, values)))
+    return {"fields": headers, "rows": rows}
+
+
+def _read_excel_table(data: bytes, relative_path: str, sheet_name: str) -> dict:
+    suffix = Path(relative_path).suffix.lower()
+    sheet_count = 0
+    if suffix == ".xls":
+        workbook = xlrd.open_workbook(file_contents=data)
+        sheet_count = len(workbook.sheet_names())
+        name = sheet_name or workbook.sheet_names()[0]
+        if name not in workbook.sheet_names():
+            raise AppError(422, "SOURCE_SHEET_NOT_FOUND", f"Excel 中找不到工作表：{name}")
+        sheet = workbook.sheet_by_name(name)
+        rows = (sheet.row_values(index) for index in range(sheet.nrows))
+    else:
+        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            sheet_count = len(workbook.sheetnames)
+            name = sheet_name or workbook.sheetnames[0]
+            if name not in workbook.sheetnames:
+                raise AppError(422, "SOURCE_SHEET_NOT_FOUND", f"Excel 中找不到工作表：{name}")
+            rows = workbook[name].iter_rows(values_only=True)
+            return _build_table_from_rows(rows, relative_path)
+        finally:
+            workbook.close()
+    return _build_table_from_rows(rows, relative_path)
+
+
+def _build_table_from_rows(rows: Iterable[Sequence], relative_path: str) -> dict:
+    iterator = iter(rows)
+    try:
+        first = _row_values(next(iterator))
+    except StopIteration as exc:
+        raise AppError(422, "SOURCE_FILE_EMPTY", f"文件为空：{relative_path}") from exc
+    if _looks_like_data_row(first):
+        headers = [f"column_{index + 1}" for index in range(len(first))]
+        data_rows = itertools.chain([first], iterator)
+    else:
+        headers = _normalize_headers(first)
+        data_rows = iterator
+    result = []
+    for row in data_rows:
+        values = _row_values(row)
+        values = values[:len(headers)] + [""] * max(0, len(headers) - len(values))
+        result.append(dict(zip(headers, values)))
+    return {"fields": headers, "rows": result}
 
 
 def _read_csv(data: bytes, relative_path: str, limit: int) -> dict:

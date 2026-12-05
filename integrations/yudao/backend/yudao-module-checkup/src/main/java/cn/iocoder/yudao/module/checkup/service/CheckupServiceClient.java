@@ -116,6 +116,14 @@ public class CheckupServiceClient {
         );
     }
 
+    public JsonNode testSource(String projectId, String sourceId) {
+        return request(
+                HttpMethod.POST,
+                url("/api/projects/" + projectId + "/sources/" + sourceId + "/test"),
+                null
+        );
+    }
+
     public JsonNode suggestSourceMapping(String projectId, String sourceId, ObjectNode body) {
         return request(
                 HttpMethod.POST,
@@ -166,6 +174,71 @@ public class CheckupServiceClient {
         return request(
                 HttpMethod.GET,
                 url("/api/projects/" + projectId + "/assets/" + id),
+                null
+        );
+    }
+
+    public JsonNode getRuleCatalog() {
+        return request(HttpMethod.GET, url("/api/rules"), null);
+    }
+
+    public JsonNode runScan(String projectId, ObjectNode body) {
+        return request(HttpMethod.POST, url("/api/projects/" + projectId + "/scans"), body);
+    }
+
+    public JsonNode listScans(String projectId, Integer limit, Integer offset) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/projects/" + projectId + "/scans"))
+                .queryParam("limit", limit == null ? 50 : limit)
+                .queryParam("offset", offset == null ? 0 : offset);
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getScan(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/scans/" + id),
+                null
+        );
+    }
+
+    public JsonNode getScanRuns(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/scans/" + id + "/runs"),
+                null
+        );
+    }
+
+    public JsonNode listFindings(
+            String projectId, String scanId, String severity, String status,
+            String ruleId, String q, Integer limit, Integer offset) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/projects/" + projectId + "/findings"))
+                .queryParam("limit", limit == null ? 100 : limit)
+                .queryParam("offset", offset == null ? 0 : offset);
+        if (StringUtils.hasText(scanId)) {
+            builder.queryParam("scan_id", scanId);
+        }
+        if (StringUtils.hasText(severity)) {
+            builder.queryParam("severity", severity);
+        }
+        if (StringUtils.hasText(status)) {
+            builder.queryParam("status", status);
+        }
+        if (StringUtils.hasText(ruleId)) {
+            builder.queryParam("rule_id", ruleId);
+        }
+        if (StringUtils.hasText(q)) {
+            builder.queryParam("q", q);
+        }
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getFinding(String projectId, String id) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/findings/" + id),
                 null
         );
     }

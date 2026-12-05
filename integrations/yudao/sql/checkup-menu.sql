@@ -1,6 +1,6 @@
 -- 数据治理体检菜单与权限
 -- 适用：芋道 ruoyi-vue-pro 2026.10-SNAPSHOT / MySQL
--- 菜单 ID 使用 910000–910013，避免与现有自增区间冲突。
+-- 菜单 ID 使用 910000–910022，避免与现有自增区间冲突。
 
 INSERT IGNORE INTO `system_menu`
 (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`,
@@ -24,6 +24,12 @@ VALUES
 (910012, '确认资产', 'checkup:source:manage', 3, 2, 910010, '', '#', NULL, NULL,
  0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
 (910013, '查看资产', 'checkup:asset:query', 3, 3, 910010, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910020, '扫描与问题', 'checkup:scan:query', 2, 3, 910000, 'scan', 'ep:data-line',
+ 'checkup/scan/index', 'CheckupScan', 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910021, '执行扫描', 'checkup:scan:run', 3, 1, 910020, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910022, '查看问题', 'checkup:finding:query', 3, 2, 910020, '', '#', NULL, NULL,
  0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0');
 
 -- 给租户 1 的超级管理员（role_id=1）和租户管理员（role_id=2）授权。
@@ -31,7 +37,7 @@ INSERT INTO `system_role_menu`
 (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
 SELECT r.role_id, m.id, 'admin', NOW(), '1', NOW(), b'0', 1
 FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-JOIN `system_menu` m ON m.id BETWEEN 910000 AND 910013
+JOIN `system_menu` m ON m.id BETWEEN 910000 AND 910022
 WHERE NOT EXISTS (
     SELECT 1 FROM `system_role_menu` rm
     WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

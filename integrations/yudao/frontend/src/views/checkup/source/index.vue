@@ -87,6 +87,14 @@
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="scope">
+            <el-button
+              v-if="scope.row.access_mode === 'database'"
+              link
+              type="primary"
+              @click="handleTest(scope.row)"
+            >
+              测试
+            </el-button>
             <el-button link type="primary" @click="handlePreview(scope.row)">预览</el-button>
             <el-button link type="primary" @click="loadAssets(scope.row.id)">查看资产</el-button>
           </template>
@@ -186,6 +194,7 @@
               <el-option label="单文件" value="file" />
               <el-option label="目录" value="directory" />
               <el-option label="SFTP" value="sftp" />
+              <el-option label="数据库" value="database" />
             </el-select>
           </el-form-item>
         </el-col>
@@ -194,12 +203,53 @@
             <el-input v-model="sourceForm.owner" placeholder="数据工程师" />
           </el-form-item>
         </el-col>
-        <el-col :span="24">
-          <el-form-item label="路径" prop="path">
+        <el-col :span="12" v-if="sourceForm.source_type === 'database'">
+          <el-form-item label="数据库类型" prop="db_type">
+            <el-select v-model="sourceForm.db_type" class="w-1/1">
+              <el-option label="SQLite" value="sqlite" />
+              <el-option label="MySQL" value="mysql" />
+              <el-option label="PostgreSQL" value="postgresql" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="24" v-if="sourceForm.source_type !== 'database' || sourceForm.db_type === 'sqlite'">
+          <el-form-item :label="sourceForm.source_type === 'database' ? 'SQLite 文件' : '路径'" prop="path">
             <el-input v-model="sourceForm.path" placeholder="C:\\hospital-export\\csv 或 /data/export" />
             <div class="source-hint">文件/目录填本机路径；SFTP 填远端路径。服务不会保存密码。</div>
           </el-form-item>
         </el-col>
+        <template v-if="sourceForm.source_type === 'database' && sourceForm.db_type !== 'sqlite' && sourceForm.db_type">
+          <el-col :span="12">
+            <el-form-item label="数据库主机" prop="db_host">
+              <el-input v-model="sourceForm.db_host" placeholder="127.0.0.1" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="端口">
+              <el-input-number v-model="sourceForm.db_port" :min="0" :max="65535" class="w-1/1" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="数据库名" prop="db_name">
+              <el-input v-model="sourceForm.db_name" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="只读用户名" prop="db_username">
+              <el-input v-model="sourceForm.db_username" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="凭证环境变量">
+              <el-input v-model="sourceForm.credential_env" placeholder="例如 CHECKUP_DB_PASSWORD" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="SSL 模式">
+              <el-input v-model="sourceForm.db_ssl_mode" placeholder="可选，例如 require" />
+            </el-form-item>
+          </el-col>
+        </template>
         <template v-if="sourceForm.source_type === 'sftp'">
           <el-col :span="12">
             <el-form-item label="SFTP 主机" prop="sftp_host">
@@ -374,7 +424,7 @@ const previewLoading = ref(false)
 const preview = ref<SourceApi.CheckupPreviewResponse>()
 const openPreviewItems = ref<string[]>([])
 
-const sourceForm = ref<any>({
+const emptySourceForm = () => ({
   name: '',
   system: '',
   source_type: 'directory',
@@ -384,16 +434,41 @@ const sourceForm = ref<any>({
   sftp_port: 22,
   sftp_username: '',
   credential_env: '',
-  private_key_path: ''
+  private_key_path: '',
+  db_type: '',
+  db_host: '',
+  db_port: 0,
+  db_name: '',
+  db_username: '',
+  db_ssl_mode: ''
 })
 
-const sourceRules = {
-  name: [{ required: true, message: '请填写数据源名称', trigger: 'blur' }],
-  source_type: [{ required: true, message: '请选择接入类型', trigger: 'change' }],
-  path: [{ required: true, message: '请填写路径', trigger: 'blur' }],
-  sftp_host: [{ required: true, message: '请填写 SFTP 主机', trigger: 'blur' }],
-  sftp_username: [{ required: true, message: '请填写 SFTP 用户名', trigger: 'blur' }]
-}
+const sourceForm = ref<any>(emptySourceForm())
+
+const sourceRules = computed(() => {
+  const rules: Record<string, any[]> = {
+    name: [{ required: true, message: '请填写数据源名称', trigger: 'blur' }],
+    source_type: [{ required: true, message: '请选择接入类型', trigger: 'change' }]
+  }
+  const form = sourceForm.value
+  if (form.source_type === 'sftp') {
+    rules.path = [{ required: true, message: '请填写 SFTP 路径', trigger: 'blur' }]
+    rules.sftp_host = [{ required: true, message: '请填写 SFTP 主机', trigger: 'blur' }]
+    rules.sftp_username = [{ required: true, message: '请填写 SFTP 用户名', trigger: 'blur' }]
+  } else if (form.source_type === 'database') {
+    rules.db_type = [{ required: true, message: '请选择数据库类型', trigger: 'change' }]
+    if (form.db_type === 'sqlite') {
+      rules.path = [{ required: true, message: '请填写 SQLite 文件路径', trigger: 'blur' }]
+    } else if (form.db_type) {
+      rules.db_host = [{ required: true, message: '请填写数据库主机', trigger: 'blur' }]
+      rules.db_name = [{ required: true, message: '请填写数据库名', trigger: 'blur' }]
+      rules.db_username = [{ required: true, message: '请填写只读用户名', trigger: 'blur' }]
+    }
+  } else {
+    rules.path = [{ required: true, message: '请填写路径', trigger: 'blur' }]
+  }
+  return rules
+})
 
 const assetLoading = ref(false)
 const assets = ref<SourceApi.CheckupAsset[]>([])
@@ -491,18 +566,7 @@ const resetAssetQuery = () => {
 }
 
 const openSourceForm = () => {
-  sourceForm.value = {
-    name: '',
-    system: '',
-    source_type: 'directory',
-    path: '',
-    owner: '',
-    sftp_host: '',
-    sftp_port: 22,
-    sftp_username: '',
-    credential_env: '',
-    private_key_path: ''
-  }
+  sourceForm.value = emptySourceForm()
   sourceVisible.value = true
 }
 
@@ -525,6 +589,16 @@ const submitSource = async () => {
   } finally {
     sourceFormLoading.value = false
   }
+}
+
+const handleTest = async (row: SourceApi.CheckupSource) => {
+  const result = await SourceApi.testCheckupSource({
+    project_id: query.projectId,
+    source_id: row.id
+  })
+  ElMessage.success(
+    `${result.message} · ${result.version || '—'} · ${result.latency_ms ?? 0}ms`
+  )
 }
 
 const handlePreview = async (row: SourceApi.CheckupSource) => {

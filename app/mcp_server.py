@@ -29,10 +29,14 @@ from app.catalog import (
 from app.db import Database
 from app.errors import AppError
 from app.repository import ProjectRepository
+from app.rule_engine import rule_catalog
+from app.rules import RULE_CATALOG_VERSION
+from app.scan_repository import ScanRepository
 from app.schemas import (
     ConfirmAssetsRequest,
     ProjectCreate,
     ProjectUpdate,
+    ScanCreate,
     SourceCreate,
 )
 from app.source_repository import SourceRepository
@@ -50,6 +54,8 @@ server = MCPServer(
         "接入数据时先 register_file_source，再 preview_source 展示脱敏预览，"
         "用 suggest_field_mapping 解释字段含义，得到用户明确确认后再 confirm_source_assets。"
         "预览结果不能当作已落库；确认必须使用服务端返回的 preview_token。"
+        "资产确认后再 run_checkup_scan，读取 list_findings 和 get_finding 解释问题；"
+        "规则只能来自 get_rule_catalog，不能编造规则或直接生成 Finding。"
         "不要编造医院数据；不要替用户确认；不要绕过工具直接声称已创建。"
     ),
 )
@@ -58,6 +64,7 @@ _database = Database(config.db_path())
 _database.migrate()
 _repo = ProjectRepository(_database)
 _sources = SourceRepository(_database)
+_scans = ScanRepository(_database, _sources)
 
 
 def _guard(call):
@@ -90,7 +97,7 @@ def get_platform_manifest() -> dict:
             "用户确认后 activate，范围冻结",
             "register_file_source 登记文件/目录/SFTP，preview_source 脱敏预览",
             "suggest_field_mapping 解释字段，用户确认后 confirm_source_assets",
-            "后续扫描、问题分析和报告",
+            "run_checkup_scan 执行规则，list_findings 查看问题，后续报告",
         ],
         "data_access": {
             "source_types": ["file", "directory", "sftp"],
@@ -362,6 +369,73 @@ def list_assets(
 @server.tool(description="读取单个资产的字段、类型、敏感级别和脱敏样例。")
 def get_asset(project_id: str, asset_id: str) -> dict:
     return _guard(lambda: _sources.get_asset(project_id, asset_id))
+
+
+@server.tool(description="返回规则目录 v0.1 的 20 条通用规则及严重级别、建议责任人和整改建议。")
+def get_rule_catalog() -> dict:
+    return {"version": RULE_CATALOG_VERSION, "items": rule_catalog()}
+
+
+@server.tool(
+    description=(
+        "对已确认资产执行规则扫描。默认执行全部 20 条 GEN 规则；"
+        "返回扫描编号、状态、资产数、字段数、问题数和耗时。"
+    )
+)
+def run_checkup_scan(
+    project_id: str,
+    rule_ids: list[str] | None = None,
+    actor: str = "MCP Agent",
+) -> dict:
+    payload = _guard(lambda: ScanCreate.model_validate({"rule_ids": rule_ids}))
+    return _guard(lambda: _scans.run_now(project_id, payload.rule_ids, actor))
+
+
+@server.tool(description="列出项目的扫描历史。")
+def list_checkup_scans(project_id: str, limit: int = 20) -> dict:
+    items, total = _guard(
+        lambda: _scans.list_scans(project_id, max(1, min(limit, 100)), 0)
+    )
+    return {"items": items, "total": total}
+
+
+@server.tool(description="读取单次扫描的摘要、规则状态统计和错误。")
+def get_checkup_scan(project_id: str, scan_id: str) -> dict:
+    return _guard(lambda: _scans.get_scan(project_id, scan_id))
+
+
+@server.tool(description="读取单次扫描中每条规则的 pass/fail/not_applicable/error 状态。")
+def get_scan_rule_runs(project_id: str, scan_id: str) -> dict:
+    return {"items": _guard(lambda: _scans.list_rule_runs(project_id, scan_id))}
+
+
+@server.tool(
+    description=(
+        "搜索扫描问题。可按扫描、严重级别、状态和规则筛选；"
+        "返回问题证据、影响、整改建议和责任人。"
+    )
+)
+def list_findings(
+    project_id: str,
+    scan_id: str = "",
+    severity: str = "",
+    status: str = "",
+    rule_id: str = "",
+    query: str = "",
+    limit: int = 50,
+) -> dict:
+    items, total, stats = _guard(
+        lambda: _scans.list_findings(
+            project_id, scan_id, severity, status, rule_id, query,
+            max(1, min(limit, 200)), 0,
+        )
+    )
+    return {"items": items, "total": total, "stats": stats}
+
+
+@server.tool(description="读取单条问题的完整证据、影响、整改建议和状态。")
+def get_finding(project_id: str, finding_id: str) -> dict:
+    return _guard(lambda: _scans.get_finding(project_id, finding_id))
 
 
 @server.resource("checkup://projects", name="体检项目列表", mime_type="application/json")

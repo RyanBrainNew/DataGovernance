@@ -1,7 +1,9 @@
 fastapi==0.165.1
 openpyxl==3.1.5
 paramiko==4.0.0
+pg8000==1.31.5
 pydantic==2.14.4
+pymysql==1.1.2
 uvicorn==0.55.0
 xlrd==2.0.2
 

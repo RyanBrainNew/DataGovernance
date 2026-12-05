@@ -39,6 +39,17 @@ FIELD_LABELS = {
     "fields": "字段列表",
     "data_type": "数据类型",
     "sensitivity_level": "敏感级别",
+    "db_type": "数据库类型",
+    "db_host": "数据库主机",
+    "db_port": "数据库端口",
+    "db_name": "数据库名",
+    "db_username": "数据库用户名",
+    "db_ssl_mode": "数据库 SSL 模式",
+    "rule_ids": "规则范围",
+    "scan_id": "扫描编号",
+    "severity": "严重级别",
+    "status": "状态",
+    "rule_id": "规则编号",
 }
 
 
@@ -135,18 +146,25 @@ class ActivateRequest(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     system: str = Field(default="", max_length=20)
-    source_type: Literal["file", "directory", "sftp"]
-    path: str = Field(min_length=1, max_length=1024)
+    source_type: Literal["file", "directory", "sftp", "database"]
+    path: str = Field(default="", max_length=1024)
     owner: str = Field(default="", max_length=40)
     sftp_host: str = Field(default="", max_length=255)
     sftp_port: int = Field(default=22, ge=1, le=65535)
     sftp_username: str = Field(default="", max_length=120)
     credential_env: str = Field(default="", max_length=120)
     private_key_path: str = Field(default="", max_length=1024)
+    db_type: Literal["sqlite", "mysql", "postgresql"] | None = None
+    db_host: str = Field(default="", max_length=255)
+    db_port: int = Field(default=0, ge=0, le=65535)
+    db_name: str = Field(default="", max_length=120)
+    db_username: str = Field(default="", max_length=120)
+    db_ssl_mode: str = Field(default="", max_length=40)
 
     @field_validator(
         "name", "system", "path", "owner", "sftp_host", "sftp_username",
-        "credential_env", "private_key_path", mode="before",
+        "credential_env", "private_key_path", "db_host", "db_name",
+        "db_username", "db_ssl_mode", mode="before",
     )
     @classmethod
     def strip_source_text(cls, value):
@@ -154,8 +172,17 @@ class SourceCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_sftp(self):
+        if self.source_type in {"file", "directory", "sftp"} and not self.path:
+            raise ValueError("文件/目录/SFTP 数据源需要填写路径")
         if self.source_type == "sftp" and (not self.sftp_host or not self.sftp_username):
             raise ValueError("SFTP 数据源需要填写主机和用户名")
+        if self.source_type == "database":
+            if not self.db_type:
+                raise ValueError("数据库数据源需要选择数据库类型")
+            if self.db_type == "sqlite" and not self.path:
+                raise ValueError("SQLite 数据源需要填写文件路径")
+            if self.db_type != "sqlite" and (not self.db_host or not self.db_name or not self.db_username):
+                raise ValueError("MySQL/PostgreSQL 数据源需要填写主机、数据库名和用户名")
         return self
 
 
@@ -222,4 +249,8 @@ class AssetConfirm(BaseModel):
 class ConfirmAssetsRequest(BaseModel):
     preview_token: str = Field(min_length=16, max_length=128)
     assets: list[AssetConfirm] = Field(min_length=1, max_length=200)
+
+
+class ScanCreate(BaseModel):
+    rule_ids: list[str] | None = Field(default=None, max_length=32)
 

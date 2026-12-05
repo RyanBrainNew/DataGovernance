@@ -74,6 +74,15 @@ public class CheckupSourceController {
         return success(checkupServiceClient.previewSource(projectId, sourceId, payload));
     }
 
+    @PostMapping("/test")
+    @Operation(summary = "测试数据库只读连接")
+    @PreAuthorize("@ss.hasPermission('checkup:source:query')")
+    public CommonResult<JsonNode> testSource(@RequestBody ObjectNode body) {
+        String projectId = required(body, "project_id");
+        String sourceId = required(body, "source_id");
+        return success(checkupServiceClient.testSource(projectId, sourceId));
+    }
+
     @PostMapping("/mapping")
     @Operation(summary = "建议字段映射")
     @PreAuthorize("@ss.hasPermission('checkup:source:query')")

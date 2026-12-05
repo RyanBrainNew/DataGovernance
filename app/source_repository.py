@@ -8,11 +8,11 @@ from app.db import Database, TZ, now_iso
 from app.errors import AppError
 from app.medical_catalog import suggest_asset
 from app.schemas import ConfirmAssetsRequest, SourceCreate
-from app.source_reader import preview_source, suggest_mapping
+from app.source_reader import preview_source, suggest_mapping, suggest_mapping_from_preview
 
 
 PREVIEW_TOKEN_TTL_MINUTES = 15
-SOURCE_TYPE_LABELS = {"file": "单文件", "directory": "目录", "sftp": "SFTP"}
+SOURCE_TYPE_LABELS = {"file": "单文件", "directory": "目录", "sftp": "SFTP", "database": "数据库"}
 SOURCE_STATUS_LABELS = {"pending": "待连接", "connected": "已连接", "failed": "连接失败"}
 
 
@@ -84,7 +84,11 @@ class SourceRepository:
                 )
             source_id = self._next_id(conn, "SRC", tenant_id)
             now = now_iso()
-            access_mode = "sftp" if payload.source_type == "sftp" else "local"
+            access_mode = (
+                "sftp" if payload.source_type == "sftp"
+                else "database" if payload.source_type == "database"
+                else "local"
+            )
             config = {}
             if access_mode == "sftp":
                 config = {
@@ -93,6 +97,16 @@ class SourceRepository:
                     "sftp_username": payload.sftp_username,
                     "credential_env": payload.credential_env,
                     "private_key_path": payload.private_key_path,
+                }
+            elif access_mode == "database":
+                config = {
+                    "db_type": payload.db_type,
+                    "db_host": payload.db_host,
+                    "db_port": payload.db_port,
+                    "db_name": payload.db_name,
+                    "db_username": payload.db_username,
+                    "db_ssl_mode": payload.db_ssl_mode,
+                    "credential_env": payload.credential_env,
                 }
             conn.execute(
                 """
@@ -146,9 +160,14 @@ class SourceRepository:
         tenant_id: str = "1",
     ) -> dict:
         source = self.get_source(project_id, source_id, tenant_id)
-        source = self._source_for_reader(source, project_id, source_id, tenant_id)
+        source = self.get_source_with_config(source, project_id, source_id, tenant_id)
         try:
-            preview = preview_source(source, relative_path, sheet_name, limit)
+            if source["access_mode"] == "database":
+                from app.database_reader import preview_database
+
+                preview = preview_database(source, relative_path, sheet_name, limit)
+            else:
+                preview = preview_source(source, relative_path, sheet_name, limit)
             if not preview["items"]:
                 detail = {"errors": preview["errors"]}
                 raise AppError(
@@ -228,8 +247,27 @@ class SourceRepository:
         tenant_id: str = "1",
     ) -> dict:
         source = self.get_source(project_id, source_id, tenant_id)
-        source = self._source_for_reader(source, project_id, source_id, tenant_id)
+        source = self.get_source_with_config(source, project_id, source_id, tenant_id)
+        if source["access_mode"] == "database":
+            from app.database_reader import preview_database
+
+            return suggest_mapping_from_preview(
+                preview_database(source, relative_path, sheet_name, 20), source_id
+            )
         return suggest_mapping(source, relative_path, sheet_name)
+
+    def test_connection(self, project_id: str, source_id: str, tenant_id: str = "1") -> dict:
+        source = self.get_source(project_id, source_id, tenant_id)
+        source = self.get_source_with_config(source, project_id, source_id, tenant_id)
+        if source["access_mode"] != "database":
+            return {
+                "ok": True,
+                "access_mode": source["access_mode"],
+                "message": "文件/SFTP 数据源通过预览验证，无需数据库连接测试",
+            }
+        from app.database_reader import test_connection
+
+        return test_connection(source)
 
     def confirm(
         self,
@@ -544,7 +582,7 @@ class SourceRepository:
             "updated_at": row["updated_at"],
         }
 
-    def _source_for_reader(
+    def get_source_with_config(
         self, source: dict, project_id: str, source_id: str, tenant_id: str
     ) -> dict:
         conn = self.db.connect()

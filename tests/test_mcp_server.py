@@ -122,6 +122,40 @@ def run_mcp_flow(db_path: Path) -> dict:
                 )
                 asset_detail_data = json.loads(asset_detail.content[0].text)
 
+                catalog = await session.call_tool("get_rule_catalog", {})
+                catalog_data = json.loads(catalog.content[0].text)
+                scan_result = await session.call_tool(
+                    "run_checkup_scan",
+                    {"project_id": project["id"], "actor": "Claude Desktop"},
+                )
+                scan_data = json.loads(scan_result.content[0].text)
+                scan_detail = await session.call_tool(
+                    "get_checkup_scan",
+                    {"project_id": project["id"], "scan_id": scan_data["id"]},
+                )
+                scan_detail_data = json.loads(scan_detail.content[0].text)
+                scans = await session.call_tool(
+                    "list_checkup_scans", {"project_id": project["id"]}
+                )
+                scans_data = json.loads(scans.content[0].text)
+                runs = await session.call_tool(
+                    "get_scan_rule_runs",
+                    {"project_id": project["id"], "scan_id": scan_data["id"]},
+                )
+                runs_data = json.loads(runs.content[0].text)
+                findings = await session.call_tool(
+                    "list_findings", {"project_id": project["id"]}
+                )
+                findings_data = json.loads(findings.content[0].text)
+                finding_detail = await session.call_tool(
+                    "get_finding",
+                    {
+                        "project_id": project["id"],
+                        "finding_id": findings_data["items"][0]["id"],
+                    },
+                )
+                finding_detail_data = json.loads(finding_detail.content[0].text)
+
                 audit = await session.call_tool(
                     "get_project_audit", {"project_id": project["id"]}
                 )
@@ -159,6 +193,15 @@ def run_mcp_flow(db_path: Path) -> dict:
                     "confirmed_count": confirmed_data["asset_count"],
                     "asset_total": asset_list_data["total"],
                     "asset_fields": asset_detail_data["field_count"],
+                    "rule_count": len(catalog_data["items"]),
+                    "scan_status": scan_data["status"],
+                    "scan_detail_status": scan_detail_data["status"],
+                    "scan_rules": scan_data["stats"]["rules"],
+                    "scan_findings": scan_data["stats"]["findings"],
+                    "scan_total": scans_data["total"],
+                    "run_statuses": {item["status"] for item in runs_data["items"]},
+                    "finding_total": findings_data["total"],
+                    "finding_rule": finding_detail_data["rule_id"],
                     "resource_id": resource_data["id"],
                     "bad_is_error": bad.is_error,
                     "bad_text": bad.content[0].text,
@@ -177,15 +220,22 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
         "confirm_source_assets",
         "create_checkup_project",
         "get_asset",
+        "get_checkup_scan",
+        "get_finding",
         "get_platform_manifest",
         "get_project",
         "get_project_audit",
+        "get_rule_catalog",
+        "get_scan_rule_runs",
         "get_source",
         "list_assets",
+        "list_checkup_scans",
+        "list_findings",
         "list_projects",
         "list_sources",
         "preview_source",
         "register_file_source",
+        "run_checkup_scan",
         "suggest_field_mapping",
         "update_checkup_project",
     ]
@@ -200,6 +250,15 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
     assert result["confirmed_count"] == 11
     assert result["asset_total"] == 11
     assert result["asset_fields"] > 0
+    assert result["rule_count"] == 20
+    assert result["scan_status"] == "completed"
+    assert result["scan_detail_status"] == "completed"
+    assert result["scan_rules"] == 20
+    assert result["scan_findings"] >= 8
+    assert result["scan_total"] == 1
+    assert result["run_statuses"] >= {"pass", "fail"}
+    assert result["finding_total"] >= 8
+    assert result["finding_rule"].startswith("GEN-")
     assert result["resource_id"] == result["project"]["id"]
     assert result["bad_is_error"] is True
     assert "未知系统编码" in result["bad_text"]
