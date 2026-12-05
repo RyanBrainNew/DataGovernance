@@ -1,0 +1,138 @@
+package cn.iocoder.yudao.module.checkup.service;
+
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 体检微服务客户端。
+ *
+ * <p>芋道只作为统一入口：登录、RBAC、租户、审计操作人都在芋道侧完成；
+ * 体检域的数据仍然由独立的 FastAPI 服务持有。</p>
+ */
+@Component
+public class CheckupServiceClient {
+
+    private static final String HEADER_INTERNAL_TOKEN = "X-Checkup-Internal-Token";
+    private static final String HEADER_ACTOR = "X-Actor";
+    private static final String HEADER_TENANT = "X-Tenant-Id";
+
+    @Resource
+    private RestTemplate restTemplate;
+    @Resource
+    private ObjectMapper objectMapper;
+
+    @Value("${yudao.checkup.base-url:http://127.0.0.1:8000}")
+    private String baseUrl;
+
+    @Value("${yudao.checkup.internal-token:dev-checkup-token}")
+    private String internalToken;
+
+    public JsonNode getMeta() {
+        return request(HttpMethod.GET, url("/api/meta"), null);
+    }
+
+    public JsonNode listProjects(String q, String status, Integer limit, Integer offset) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url("/api/projects"))
+                .queryParam("limit", limit == null ? 50 : limit)
+                .queryParam("offset", offset == null ? 0 : offset);
+        if (StringUtils.hasText(q)) {
+            builder.queryParam("q", q);
+        }
+        if (StringUtils.hasText(status)) {
+            builder.queryParam("status", status);
+        }
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
+    public JsonNode getProject(String id) {
+        return request(HttpMethod.GET, url("/api/projects/{id}"), null, id);
+    }
+
+    public JsonNode getProjectAudit(String id) {
+        return request(HttpMethod.GET, url("/api/projects/{id}/audit"), null, id);
+    }
+
+    public JsonNode createProject(ObjectNode body) {
+        return request(HttpMethod.POST, url("/api/projects"), body);
+    }
+
+    public JsonNode updateProject(String id, ObjectNode body) {
+        return request(HttpMethod.PUT, url("/api/projects/{id}"), body, id);
+    }
+
+    public JsonNode activateProject(String id, boolean acknowledgeWarnings) {
+        ObjectNode body = objectMapper.createObjectNode()
+                .put("acknowledge_warnings", acknowledgeWarnings);
+        return request(HttpMethod.POST, url("/api/projects/{id}/activate"), body, id);
+    }
+
+    public JsonNode archiveProject(String id) {
+        return request(HttpMethod.POST, url("/api/projects/{id}/archive"), null, id);
+    }
+
+    private JsonNode request(HttpMethod method, String rawUrl, Object body, Object... uriVariables) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        headers.set(HEADER_INTERNAL_TOKEN, internalToken);
+        headers.set(HEADER_ACTOR, encodeActor());
+        headers.set(HEADER_TENANT, currentTenantId());
+        HttpEntity<?> entity = new HttpEntity<>(body, headers);
+        try {
+            ResponseEntity<JsonNode> response = restTemplate.exchange(
+                    rawUrl, method, entity, JsonNode.class, uriVariables);
+            return response.getBody();
+        } catch (HttpStatusCodeException ex) {
+            throw new ServiceException(400, extractMessage(ex));
+        } catch (ResourceAccessException ex) {
+            throw new ServiceException(500, "体检微服务不可用，请确认 FastAPI 已启动并检查 yudao.checkup.base-url");
+        }
+    }
+
+    private String extractMessage(HttpStatusCodeException ex) {
+        try {
+            JsonNode root = objectMapper.readTree(ex.getResponseBodyAsString());
+            String message = root.path("error").path("message").asText(null);
+            if (StringUtils.hasText(message)) {
+                return message;
+            }
+        } catch (Exception ignored) {
+            // 响应不是体检服务的标准错误结构，回退到 HTTP 状态。
+        }
+        return "调用体检服务失败（HTTP " + ex.getStatusCode().value() + "）";
+    }
+
+    private String encodeActor() {
+        String nickname = SecurityFrameworkUtils.getLoginUserNickname();
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        String actor = (StringUtils.hasText(nickname) ? nickname : "yudao-user")
+                + "#" + (userId == null ? "unknown" : userId);
+        return URLEncoder.encode(actor, StandardCharsets.UTF_8);
+    }
+
+    private String currentTenantId() {
+        Long tenantId = TenantContextHolder.getTenantId();
+        return tenantId == null ? "1" : String.valueOf(tenantId);
+    }
+
+    private String url(String path) {
+        String base = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return base + path;
+    }
+}

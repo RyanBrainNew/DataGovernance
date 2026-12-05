@@ -22,11 +22,20 @@ def get_repo(request: Request) -> ProjectRepository:
     return request.app.state.projects
 
 
-def get_actor(x_operator: str | None = Header(default=None)) -> str:
-    if not x_operator:
+def get_actor(
+    x_operator: str | None = Header(default=None),
+    x_actor: str | None = Header(default=None),
+) -> str:
+    raw = x_actor or x_operator
+    if not raw:
         return "交付负责人"
-    actor = unquote(x_operator).strip()
-    return actor[:40] or "交付负责人"
+    actor = unquote(raw).strip()
+    return actor[:80] or "交付负责人"
+
+
+def get_tenant_id(x_tenant_id: str | None = Header(default=None)) -> str:
+    value = (x_tenant_id or "1").strip()
+    return value if value.isdigit() and len(value) <= 20 else "1"
 
 
 @router.get("/health")
@@ -52,10 +61,11 @@ def list_projects(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     repo: ProjectRepository = Depends(get_repo),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     if status not in (None, "draft", "active", "archived"):
         status = None
-    items, total, stats = repo.list(q.strip(), status, limit, offset)
+    items, total, stats = repo.list(q.strip(), status, limit, offset, tenant_id)
     return {"items": items, "total": total, "stats": stats, "limit": limit, "offset": offset}
 
 
@@ -64,23 +74,30 @@ def create_project(
     payload: ProjectCreate,
     repo: ProjectRepository = Depends(get_repo),
     actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
-    return repo.create(payload, actor)
+    return repo.create(payload, actor, tenant_id)
 
 
 @router.get("/projects/{project_id}")
-def get_project(project_id: str, repo: ProjectRepository = Depends(get_repo)) -> dict:
-    return repo.get(project_id)
+def get_project(
+    project_id: str,
+    repo: ProjectRepository = Depends(get_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get(project_id, tenant_id)
 
 
 @router.patch("/projects/{project_id}")
+@router.put("/projects/{project_id}")
 def update_project(
     project_id: str,
     payload: ProjectUpdate,
     repo: ProjectRepository = Depends(get_repo),
     actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
-    return repo.update(project_id, payload, actor)
+    return repo.update(project_id, payload, actor, tenant_id)
 
 
 @router.post("/projects/{project_id}/activate")
@@ -89,8 +106,9 @@ def activate_project(
     payload: ActivateRequest,
     repo: ProjectRepository = Depends(get_repo),
     actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
-    return repo.activate(project_id, actor, payload.acknowledge_warnings)
+    return repo.activate(project_id, actor, payload.acknowledge_warnings, tenant_id)
 
 
 @router.post("/projects/{project_id}/archive")
@@ -98,14 +116,16 @@ def archive_project(
     project_id: str,
     repo: ProjectRepository = Depends(get_repo),
     actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
-    return repo.archive(project_id, actor)
+    return repo.archive(project_id, actor, tenant_id)
 
 
 @router.get("/projects/{project_id}/audit")
 def project_audit(
     project_id: str,
     repo: ProjectRepository = Depends(get_repo),
+    tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
-    return {"items": repo.audit_events(project_id)}
+    return {"items": repo.audit_events(project_id, tenant_id)}
 

@@ -1,0 +1,30 @@
+-- 数据治理体检菜单与权限
+-- 适用：芋道 ruoyi-vue-pro 2026.10-SNAPSHOT / MySQL
+-- 菜单 ID 使用 910000–910004，避免与现有自增区间冲突。
+
+INSERT IGNORE INTO `system_menu`
+(`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`,
+ `component_name`, `status`, `visible`, `keep_alive`, `always_show`,
+ `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES
+(910000, '数据治理体检', '', 1, 35, 0, '/checkup', 'ep:data-analysis', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910001, '体检项目', 'checkup:project:query', 2, 1, 910000, 'project', 'ep:document-checked',
+ 'checkup/project/index', 'CheckupProject', 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910002, '项目创建', 'checkup:project:create', 3, 1, 910001, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910003, '项目修改', 'checkup:project:update', 3, 2, 910001, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910004, '项目启动归档', 'checkup:project:manage', 3, 3, 910001, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0');
+
+-- 给租户 1 的超级管理员（role_id=1）和租户管理员（role_id=2）授权。
+INSERT INTO `system_role_menu`
+(`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
+SELECT r.role_id, m.id, 'admin', NOW(), '1', NOW(), b'0', 1
+FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
+JOIN `system_menu` m ON m.id BETWEEN 910000 AND 910004
+WHERE NOT EXISTS (
+    SELECT 1 FROM `system_role_menu` rm
+    WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1
+);

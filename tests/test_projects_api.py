@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from app.factory import create_app
 
 
-def create_project(client: TestClient, payload: dict) -> dict:
-    response = client.post("/api/projects", json=payload)
+def create_project(client: TestClient, payload: dict, headers: dict | None = None) -> dict:
+    response = client.post("/api/projects", json=payload, headers=headers or {})
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -182,6 +182,13 @@ def test_patch_rejects_end_before_start(client: TestClient, project_payload: dic
     assert "结束日期不能早于开始日期" in response.json()["error"]["message"]
 
 
+def test_put_alias_updates_project(client: TestClient, project_payload: dict):
+    project = create_project(client, project_payload)
+    response = client.put(f"/api/projects/{project['id']}", json={"owner": "赵工"})
+    assert response.status_code == 200
+    assert response.json()["owner"] == "赵工"
+
+
 def test_archive_makes_project_read_only(client: TestClient, project_payload: dict):
     project = create_project(client, project_payload)
     archived = client.post(f"/api/projects/{project['id']}/archive")
@@ -212,4 +219,55 @@ def test_projects_survive_app_restart(tmp_path: Path, project_payload: dict):
         assert response.status_code == 200
         assert response.json()["hospital_name"] == project_payload["hospital_name"]
         assert response.json()["scope"]["table_budget"] == 80
+
+
+def test_internal_token_guard(tmp_path: Path):
+    app = create_app(tmp_path / "guarded.db", internal_token="test-secret")
+    with TestClient(app) as guarded:
+        assert guarded.get("/api/health").status_code == 200
+        assert guarded.get("/api/projects").status_code == 401
+        assert (
+            guarded.get(
+                "/api/projects",
+                headers={"X-Checkup-Internal-Token": "test-secret"},
+            ).status_code
+            == 200
+        )
+
+
+def test_tenant_isolation(client: TestClient, project_payload: dict):
+    tenant_one = create_project(client, project_payload)
+    other_tenant = {"X-Tenant-Id": "2"}
+
+    assert client.get(f"/api/projects/{tenant_one['id']}", headers=other_tenant).status_code == 404
+    assert client.get("/api/projects", headers=other_tenant).json()["total"] == 0
+
+    tenant_two = create_project(
+        client,
+        {**project_payload, "hospital_name": "租户二医院"},
+        headers=other_tenant,
+    )
+    assert tenant_two["tenant_id"] == "2"
+    assert client.get("/api/projects").json()["total"] == 1
+    assert client.get("/api/projects", headers=other_tenant).json()["total"] == 1
+
+    audit = client.get(f"/api/projects/{tenant_two['id']}/audit", headers=other_tenant).json()
+    assert len(audit["items"]) == 1
+    assert client.get(
+        f"/api/projects/{tenant_two['id']}/audit",
+        headers={"X-Tenant-Id": "1"},
+    ).status_code == 404
+
+
+def test_actor_header_from_yudao_wins(client: TestClient, project_payload: dict):
+    project = create_project(
+        client,
+        project_payload,
+        headers={
+            "X-Operator": "%E4%BA%A4%E4%BB%98%E8%B4%9F%E8%B4%A3%E4%BA%BA",
+            "X-Actor": "%E6%9D%8E%E5%B7%A5%231001",
+        },
+    )
+    audit = client.get(f"/api/projects/{project['id']}/audit").json()["items"]
+    assert audit[0]["actor"] == "李工#1001"
 

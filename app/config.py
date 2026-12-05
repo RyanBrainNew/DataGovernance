@@ -17,3 +17,8 @@ def db_path() -> Path:
     configured = os.environ.get("CHECKUP_DB_PATH")
     return Path(configured).expanduser() if configured else DEFAULT_DB_PATH
 
+
+def internal_token() -> str:
+    """芋道 BFF 调用本服务时使用的共享令牌；为空时不做校验（仅本地开发）。"""
+    return os.environ.get("CHECKUP_INTERNAL_TOKEN", "")
+

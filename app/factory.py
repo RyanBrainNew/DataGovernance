@@ -15,12 +15,34 @@ from app.repository import ProjectRepository
 from app.schemas import FIELD_LABELS
 
 
-def create_app(db_path: Path | str | None = None) -> FastAPI:
+def create_app(
+    db_path: Path | str | None = None,
+    internal_token: str | None = None,
+) -> FastAPI:
     app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION, docs_url="/api/docs")
     database = Database(db_path or config.db_path())
     database.migrate()
     app.state.db = database
     app.state.projects = ProjectRepository(database)
+    expected_token = config.internal_token() if internal_token is None else internal_token
+
+    if expected_token:
+
+        @app.middleware("http")
+        async def check_internal_token(request: Request, call_next):
+            path = request.url.path
+            if path.startswith("/api") and path != "/api/health":
+                if request.headers.get("X-Checkup-Internal-Token") != expected_token:
+                    return JSONResponse(
+                        status_code=401,
+                        content={
+                            "error": {
+                                "code": "UNAUTHORIZED",
+                                "message": "缺少或错误的内部服务令牌",
+                            }
+                        },
+                    )
+            return await call_next(request)
 
     app.include_router(router)
 

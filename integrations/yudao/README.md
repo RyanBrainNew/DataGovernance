@@ -1,0 +1,80 @@
+# 芋道接入
+
+目标：芋道负责登录、RBAC、租户、菜单和操作入口；体检域作为独立 FastAPI 微服务，通过芋道 BFF 暴露。
+
+```
+Vue3 管理后台
+   │  /admin-api/checkup/**
+   ▼
+芋道 yudao-server（Spring Boot）
+   │  @PreAuthorize + TenantContextHolder + X-Actor
+   ▼
+FastAPI 体检微服务（:8000）
+   │
+   ▼
+SQLite / 后续 PostgreSQL
+```
+
+## 为什么不是直接上 yudao-cloud
+
+当前仓库是 `ruoyi-vue-pro` 单体版（`yudao-server`），已经自带 RBAC、租户、菜单、审计和前端。v0 先用单体做 BFF：
+
+- 不引入 Nacos、Gateway、Spring Cloud 的运维成本；
+- 体检服务仍是独立进程、独立数据库，边界不糊；
+- 芋道侧只做鉴权、租户透传和协议转换，不写体检业务；
+- 以后要上 `yudao-cloud`，把 `CheckupServiceClient` 换成 Gateway 路由即可，领域 API 不变。
+
+## 目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**` |
+| `frontend/src/api/checkup` | 前端 API |
+| `frontend/src/views/checkup` | 体检项目页面 |
+| `sql/checkup-menu.sql` | 菜单与按钮权限 |
+| `apply.ps1` | 把 overlay 应用到本机芋道源码 |
+
+## 应用
+
+```powershell
+.\integrations\yudao\apply.ps1
+```
+
+脚本默认查找 `..\_upstream\ruoyi-vue-pro-*` 和 `..\_upstream\yudao-ui-admin-vue3-*`，也可以用 `-YudaoRoot` / `-UiRoot` 指定。
+
+应用后：
+
+1. MySQL 执行 `sql/checkup-menu.sql`。
+2. 启动 FastAPI：
+   ```powershell
+   $env:CHECKUP_INTERNAL_TOKEN='dev-checkup-token'
+   .venv\Scripts\python.exe -m app.main
+   ```
+3. 启动芋道后端（需要 Java 17 + Maven）：
+   ```powershell
+   mvn -pl yudao-server -am spring-boot:run
+   ```
+4. 启动前端：
+   ```powershell
+   cd ..\_upstream\yudao-ui-admin-vue3-*
+   pnpm install
+   pnpm dev
+   ```
+
+默认地址：前端 `http://localhost:80`，后端 `http://localhost:48080`，FastAPI `http://127.0.0.1:8000`。
+
+## 鉴权与租户
+
+- 前端只访问 `/admin-api/checkup/**`，不直接访问 FastAPI。
+- 芋道安全框架校验登录态；控制器上的 `@PreAuthorize("@ss.hasPermission('checkup:project:*')")` 做按钮级 RBAC。
+- `TenantContextHolder` 的租户号通过 `X-Tenant-Id` 透传；FastAPI 的 `projects` / `audit_events` 按 `tenant_id` 隔离。
+- 操作人通过 `X-Actor` 透传（昵称#用户编号），写入体检审计。
+- `X-Checkup-Internal-Token` 只用于芋道 → FastAPI 的内部调用；FastAPI 默认不校验（本地开发），生产必须同时设置两端。
+
+## 当前覆盖
+
+- 体检项目列表、创建、编辑、详情、审计、启动、归档。
+- 菜单与按钮权限。
+- 租户隔离与操作人审计。
+
+数据源、扫描、问题、报告仍按 #2–#8 逐步接入；Java 模块只做透传，不复制业务逻辑。

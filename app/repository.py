@@ -35,11 +35,12 @@ class ProjectRepository:
         status: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        tenant_id: str = "1",
     ) -> tuple[list[dict], int, dict[str, int]]:
         conn = self.db.connect()
         try:
-            clauses: list[str] = []
-            params: list[object] = []
+            clauses: list[str] = ["tenant_id = ?"]
+            params: list[object] = [tenant_id]
             if query:
                 like = f"%{query}%"
                 clauses.append("(hospital_name LIKE ? OR id LIKE ? OR owner LIKE ?)")
@@ -56,23 +57,29 @@ class ProjectRepository:
                 [*params, limit, offset],
             ).fetchall()
             stats = {"draft": 0, "active": 0, "archived": 0}
-            for row in conn.execute("SELECT status, COUNT(*) AS n FROM projects GROUP BY status"):
+            for row in conn.execute(
+                "SELECT status, COUNT(*) AS n FROM projects WHERE tenant_id = ? GROUP BY status",
+                (tenant_id,),
+            ):
                 stats[row["status"]] = row["n"]
             return [self._row_to_project(row) for row in rows], total, stats
         finally:
             conn.close()
 
-    def get(self, project_id: str) -> dict:
+    def get(self, project_id: str, tenant_id: str = "1") -> dict:
         conn = self.db.connect()
         try:
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            ).fetchone()
         finally:
             conn.close()
         if row is None:
             raise AppError(404, "PROJECT_NOT_FOUND", f"找不到项目 {project_id}")
         return self._row_to_project(row)
 
-    def create(self, payload: ProjectCreate, actor: str) -> dict:
+    def create(self, payload: ProjectCreate, actor: str, tenant_id: str = "1") -> dict:
         with self.db.transaction() as conn:
             project_id = self._next_id(conn)
             now = now_iso()
@@ -86,8 +93,8 @@ class ProjectRepository:
                 """
                 INSERT INTO projects (
                     id, hospital_name, hospital_level, owner, start_date, end_date,
-                    status, data_mode, notes, scope_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)
+                    status, data_mode, notes, scope_json, tenant_id, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     project_id,
@@ -99,6 +106,7 @@ class ProjectRepository:
                     payload.data_mode,
                     payload.notes,
                     json.dumps(scope, ensure_ascii=False),
+                    tenant_id,
                     now,
                     now,
                 ),
@@ -114,14 +122,24 @@ class ProjectRepository:
                     "systems": payload.systems,
                     "table_budget": payload.table_budget,
                 },
+                tenant_id,
             )
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            ).fetchone()
         return self._row_to_project(row)
 
-    def update(self, project_id: str, payload: ProjectUpdate, actor: str) -> dict:
+    def update(
+        self,
+        project_id: str,
+        payload: ProjectUpdate,
+        actor: str,
+        tenant_id: str = "1",
+    ) -> dict:
         changes = payload.model_dump(exclude_unset=True)
         if not changes:
-            return self.get(project_id)
+            return self.get(project_id, tenant_id)
         empty = sorted(key for key, value in changes.items() if value is None)
         if empty:
             raise AppError(
@@ -132,7 +150,10 @@ class ProjectRepository:
             )
 
         with self.db.transaction() as conn:
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            ).fetchone()
             if row is None:
                 raise AppError(404, "PROJECT_NOT_FOUND", f"找不到项目 {project_id}")
             if row["status"] == "archived":
@@ -170,7 +191,7 @@ class ProjectRepository:
                 UPDATE projects SET
                     hospital_name = ?, hospital_level = ?, owner = ?, start_date = ?,
                     end_date = ?, data_mode = ?, notes = ?, scope_json = ?, updated_at = ?
-                WHERE id = ?
+                WHERE id = ? AND tenant_id = ?
                 """,
                 (
                     validated.hospital_name,
@@ -183,10 +204,14 @@ class ProjectRepository:
                     json.dumps(scope, ensure_ascii=False),
                     now,
                     project_id,
+                    tenant_id,
                 ),
             )
             after = self._row_to_payload(
-                conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+                conn.execute(
+                    "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                    (project_id, tenant_id),
+                ).fetchone()
             )
             changed = sorted(key for key in changes if before.get(key) != after.get(key))
             self._write_audit(
@@ -199,15 +224,26 @@ class ProjectRepository:
                     "before": {key: before.get(key) for key in changed},
                     "after": {key: after.get(key) for key in changed},
                 },
+                tenant_id,
             )
             updated = conn.execute(
-                "SELECT * FROM projects WHERE id = ?", (project_id,)
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
             ).fetchone()
         return self._row_to_project(updated)
 
-    def activate(self, project_id: str, actor: str, acknowledge: bool) -> dict:
+    def activate(
+        self,
+        project_id: str,
+        actor: str,
+        acknowledge: bool,
+        tenant_id: str = "1",
+    ) -> dict:
         with self.db.transaction() as conn:
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            ).fetchone()
             if row is None:
                 raise AppError(404, "PROJECT_NOT_FOUND", f"找不到项目 {project_id}")
             if row["status"] == "active":
@@ -224,8 +260,9 @@ class ProjectRepository:
                 )
             now = now_iso()
             conn.execute(
-                "UPDATE projects SET status = 'active', updated_at = ? WHERE id = ?",
-                (now, project_id),
+                "UPDATE projects SET status = 'active', updated_at = ? "
+                "WHERE id = ? AND tenant_id = ?",
+                (now, project_id, tenant_id),
             )
             self._write_audit(
                 conn,
@@ -237,23 +274,29 @@ class ProjectRepository:
                     "to": "active",
                     "acknowledged_warnings": [w["code"] for w in project["warnings"]],
                 },
+                tenant_id,
             )
             updated = conn.execute(
-                "SELECT * FROM projects WHERE id = ?", (project_id,)
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
             ).fetchone()
         return self._row_to_project(updated)
 
-    def archive(self, project_id: str, actor: str) -> dict:
+    def archive(self, project_id: str, actor: str, tenant_id: str = "1") -> dict:
         with self.db.transaction() as conn:
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
+            ).fetchone()
             if row is None:
                 raise AppError(404, "PROJECT_NOT_FOUND", f"找不到项目 {project_id}")
             if row["status"] == "archived":
                 raise AppError(409, "PROJECT_ALREADY_ARCHIVED", "项目已归档")
             now = now_iso()
             conn.execute(
-                "UPDATE projects SET status = 'archived', updated_at = ? WHERE id = ?",
-                (now, project_id),
+                "UPDATE projects SET status = 'archived', updated_at = ? "
+                "WHERE id = ? AND tenant_id = ?",
+                (now, project_id, tenant_id),
             )
             self._write_audit(
                 conn,
@@ -261,20 +304,23 @@ class ProjectRepository:
                 "project.archived",
                 actor,
                 {"from": row["status"], "to": "archived"},
+                tenant_id,
             )
             updated = conn.execute(
-                "SELECT * FROM projects WHERE id = ?", (project_id,)
+                "SELECT * FROM projects WHERE id = ? AND tenant_id = ?",
+                (project_id, tenant_id),
             ).fetchone()
         return self._row_to_project(updated)
 
-    def audit_events(self, project_id: str) -> list[dict]:
-        self.get(project_id)
+    def audit_events(self, project_id: str, tenant_id: str = "1") -> list[dict]:
+        self.get(project_id, tenant_id)
         conn = self.db.connect()
         try:
             rows = conn.execute(
                 "SELECT * FROM audit_events WHERE entity_type = 'project' AND entity_id = ? "
+                "AND tenant_id = ? "
                 "ORDER BY id DESC",
-                (project_id,),
+                (project_id, tenant_id),
             ).fetchall()
         finally:
             conn.close()
@@ -323,6 +369,7 @@ class ProjectRepository:
         )
         return {
             "id": row["id"],
+            "tenant_id": row["tenant_id"],
             "hospital_name": row["hospital_name"],
             "hospital_level": row["hospital_level"],
             "owner": row["owner"],
@@ -345,15 +392,25 @@ class ProjectRepository:
             "updated_at": row["updated_at"],
         }
 
-    def _write_audit(self, conn, project_id: str, action: str, actor: str, detail: dict) -> None:
+    def _write_audit(
+        self,
+        conn,
+        project_id: str,
+        action: str,
+        actor: str,
+        detail: dict,
+        tenant_id: str = "1",
+    ) -> None:
         conn.execute(
-            "INSERT INTO audit_events(entity_type, entity_id, action, actor, detail_json, created_at) "
-            "VALUES ('project', ?, ?, ?, ?, ?)",
+            "INSERT INTO audit_events("
+            "entity_type, entity_id, action, actor, detail_json, tenant_id, created_at"
+            ") VALUES ('project', ?, ?, ?, ?, ?, ?)",
             (
                 project_id,
                 action,
                 actor,
                 json.dumps(detail, ensure_ascii=False, default=str),
+                tenant_id,
                 now_iso(),
             ),
         )
