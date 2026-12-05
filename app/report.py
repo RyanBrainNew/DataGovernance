@@ -33,6 +33,13 @@ CHROME_CANDIDATES = [
         r"C:\Users\Administrator.SC-202402081735\AppData\Local\ms-playwright"
         r"\chromium-1255\chrome-win64\chrome.exe"
     ),
+    Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+    Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+    Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+    Path("/usr/bin/chromium"),
+    Path("/usr/bin/chromium-browser"),
+    Path("/usr/bin/google-chrome"),
 ]
 
 logger = logging.getLogger("checkup.report")

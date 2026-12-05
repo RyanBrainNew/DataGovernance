@@ -15,3 +15,7 @@ data/
 
 # Yudao overlay build output (when applied into a local copy)
 integrations/yudao/**/target/
+
+# Offline packaging output
+dist/
+packaging/offline/wheelhouse/
