@@ -25,13 +25,30 @@ export interface CheckupFinding {
   field_names: string[]
   severity: 'high' | 'medium' | 'low'
   status: string
+  status_label: string
   affected_count: number
   evidence: Record<string, any>
   impact: string
   recommendation: string
   owner: string
+  due_date: string
+  source_system: string
   first_seen: string
   last_seen: string
+}
+
+export interface CheckupFindingEvent {
+  id: string
+  action: string
+  from_status: string
+  from_status_label: string
+  to_status: string
+  to_status_label: string
+  owner: string
+  due_date: string
+  note: string
+  actor: string
+  created_at: string
 }
 
 export const getRuleCatalog = () => {
@@ -67,6 +84,30 @@ export const getCheckupFindingList = (params: any) => {
 export const getCheckupFinding = (projectId: string, id: string) => {
   return request.get<CheckupFinding>({
     url: '/checkup/scan/finding/get',
+    params: { projectId, id }
+  })
+}
+
+export const updateCheckupFinding = (
+  projectId: string,
+  id: string,
+  data: {
+    status?: string
+    owner?: string
+    due_date?: string
+    false_positive_reason?: string
+    note?: string
+  }
+) => {
+  return request.put<CheckupFinding>({
+    url: '/checkup/scan/finding/update',
+    data: { project_id: projectId, id, ...data }
+  })
+}
+
+export const getCheckupFindingEvents = (projectId: string, id: string) => {
+  return request.get<{ items: CheckupFindingEvent[] }>({
+    url: '/checkup/scan/finding/events',
     params: { projectId, id }
   })
 }

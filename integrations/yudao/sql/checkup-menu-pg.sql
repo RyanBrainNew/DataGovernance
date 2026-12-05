@@ -30,6 +30,8 @@ VALUES
 (910021, '执行扫描', 'checkup:scan:run', 3, 1, 910020, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
 (910022, '查看问题', 'checkup:finding:query', 3, 2, 910020, '', '#', NULL,
+ NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910023, '处理问题', 'checkup:finding:manage', 3, 3, 910020, '', '#', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -40,7 +42,7 @@ WITH grants AS (
            (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
                + ROW_NUMBER() OVER (ORDER BY r.role_id, m.id) AS new_id
     FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-    JOIN system_menu m ON m.id BETWEEN 910000 AND 910022
+    JOIN system_menu m ON m.id BETWEEN 910000 AND 910023
     WHERE NOT EXISTS (
         SELECT 1 FROM system_role_menu rm
         WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

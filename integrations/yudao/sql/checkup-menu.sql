@@ -30,6 +30,8 @@ VALUES
 (910021, '执行扫描', 'checkup:scan:run', 3, 1, 910020, '', '#', NULL, NULL,
  0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
 (910022, '查看问题', 'checkup:finding:query', 3, 2, 910020, '', '#', NULL, NULL,
+ 0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0'),
+(910023, '处理问题', 'checkup:finding:manage', 3, 3, 910020, '', '#', NULL, NULL,
  0, b'1', b'1', b'1', 'admin', NOW(), '1', NOW(), b'0');
 
 -- 给租户 1 的超级管理员（role_id=1）和租户管理员（role_id=2）授权。
@@ -37,7 +39,7 @@ INSERT INTO `system_role_menu`
 (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
 SELECT r.role_id, m.id, 'admin', NOW(), '1', NOW(), b'0', 1
 FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-JOIN `system_menu` m ON m.id BETWEEN 910000 AND 910022
+JOIN `system_menu` m ON m.id BETWEEN 910000 AND 910023
 WHERE NOT EXISTS (
     SELECT 1 FROM `system_role_menu` rm
     WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

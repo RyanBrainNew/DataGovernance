@@ -225,11 +225,13 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
         "get_platform_manifest",
         "get_project",
         "get_project_audit",
+        "get_report_selection",
         "get_rule_catalog",
         "get_scan_rule_runs",
         "get_source",
         "list_assets",
         "list_checkup_scans",
+        "list_finding_events",
         "list_findings",
         "list_projects",
         "list_sources",
@@ -238,6 +240,7 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
         "run_checkup_scan",
         "suggest_field_mapping",
         "update_checkup_project",
+        "update_finding",
     ]
     assert result["manifest_systems"] == 18
     assert result["project"]["status"] == "draft"
@@ -245,15 +248,15 @@ def test_mcp_exposes_project_tools_and_audits_agent(tmp_path: Path):
     assert result["audit_actions"][:2] == ["project.activated", "project.created"]
     assert result["audit_actors"] == {"Claude Desktop"}
     assert result["source_status"] == "pending"
-    assert result["preview_items"] == 11
+    assert result["preview_items"] == 12
     assert result["preview_rows"] == 20
-    assert result["confirmed_count"] == 11
-    assert result["asset_total"] == 11
+    assert result["confirmed_count"] == 12
+    assert result["asset_total"] == 12
     assert result["asset_fields"] > 0
-    assert result["rule_count"] == 20
+    assert result["rule_count"] == 32
     assert result["scan_status"] == "completed"
     assert result["scan_detail_status"] == "completed"
-    assert result["scan_rules"] == 20
+    assert result["scan_rules"] == 32
     assert result["scan_findings"] >= 8
     assert result["scan_total"] == 1
     assert result["run_statuses"] >= {"pass", "fail"}

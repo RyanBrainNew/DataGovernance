@@ -94,6 +94,7 @@
         "total_cost",
         "insurance_pay",
         "self_pay",
+        "diagnosis_code",
         "admit_date",
         "discharge_date"
       ]
@@ -171,6 +172,24 @@
         "route",
         "start_time"
       ]
+    },
+    "hdr_homepage": {
+      "csv": "csv/hdr_homepage.csv",
+      "rows": 15,
+      "columns": [
+        "visit_id",
+        "patient_id",
+        "admit_date",
+        "discharge_date",
+        "length_of_stay",
+        "age",
+        "primary_diagnosis_code",
+        "primary_operation_code",
+        "total_cost",
+        "discharge_disposition",
+        "death_flag",
+        "transfer_flag"
+      ]
     }
   },
   "injected_issues": [
@@ -233,6 +252,60 @@
       "table": "drug_order",
       "description": "立普妥与阿托伐他汀钙片混用，剂量单位 mg/g 混用",
       "expected_rule": "药品名称/剂量单位未归一"
+    },
+    {
+      "id": "hdr_homepage_missing_operation",
+      "table": "hdr_homepage",
+      "description": "V00006 有手术记录但首页主要手术编码为空",
+      "expected_rule": "主要手术编码缺失"
+    },
+    {
+      "id": "hdr_homepage_dates",
+      "table": "hdr_homepage",
+      "description": "V00002 首页入院/出院日期与 HIS 不一致",
+      "expected_rule": "入院/出院日期与 HIS 不一致"
+    },
+    {
+      "id": "hdr_homepage_los",
+      "table": "hdr_homepage",
+      "description": "V00003 住院天数与日期差不一致",
+      "expected_rule": "住院天数与日期差不一致"
+    },
+    {
+      "id": "hdr_diagnosis_mismatch",
+      "table": "hdr_homepage/billing_settlement",
+      "description": "V00008 首页与结算清单主要诊断不一致",
+      "expected_rule": "首页与结算清单主要诊断不一致"
+    },
+    {
+      "id": "hdr_cost_mismatch",
+      "table": "hdr_homepage/billing_settlement",
+      "description": "V00007 首页与结算清单总费用不一致",
+      "expected_rule": "首页与结算清单总费用不一致"
+    },
+    {
+      "id": "hdr_surgery_outside",
+      "table": "surgery_anesthesia",
+      "description": "V00012 手术日期不在住院期间",
+      "expected_rule": "手术日期不在住院期间"
+    },
+    {
+      "id": "hdr_age_mismatch",
+      "table": "hdr_homepage",
+      "description": "V00010 首页年龄与出生日期不一致",
+      "expected_rule": "年龄与出生日期不一致"
+    },
+    {
+      "id": "hdr_discharge_mismatch",
+      "table": "hdr_homepage",
+      "description": "V00001 离院方式为死亡但死亡标记为否",
+      "expected_rule": "离院方式与死亡/转院记录不一致"
+    },
+    {
+      "id": "insurance_money_mismatch",
+      "table": "billing_settlement",
+      "description": "S00011 医保支付+个人自付不等于总费用",
+      "expected_rule": "医保支付+个人自付≠总费用"
     }
   ]
 }

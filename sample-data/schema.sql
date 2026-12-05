@@ -22,7 +22,8 @@ CREATE TABLE hdr_diagnosis (
 );
 CREATE TABLE billing_settlement (
   settlement_id TEXT PRIMARY KEY, patient_id TEXT, visit_id TEXT, drg_code TEXT,
-  total_cost REAL, insurance_pay REAL, self_pay REAL, admit_date TEXT, discharge_date TEXT
+  total_cost REAL, insurance_pay REAL, self_pay REAL, diagnosis_code TEXT,
+  admit_date TEXT, discharge_date TEXT
 );
 CREATE TABLE billing_fee_detail (
   settlement_id TEXT, item_code TEXT, item_name TEXT, amount REAL
@@ -44,4 +45,10 @@ CREATE TABLE surgery_anesthesia (
 CREATE TABLE drug_order (
   order_id TEXT PRIMARY KEY, patient_id TEXT, visit_id TEXT, drug_code TEXT,
   drug_name TEXT, generic_name TEXT, dose TEXT, dose_unit TEXT, route TEXT, start_time TEXT
+);
+CREATE TABLE hdr_homepage (
+  visit_id TEXT PRIMARY KEY, patient_id TEXT, admit_date TEXT, discharge_date TEXT,
+  length_of_stay INTEGER, age INTEGER, primary_diagnosis_code TEXT,
+  primary_operation_code TEXT, total_cost REAL, discharge_disposition TEXT,
+  death_flag TEXT, transfer_flag TEXT
 );

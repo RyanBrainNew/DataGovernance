@@ -34,6 +34,7 @@ from app.rules import RULE_CATALOG_VERSION
 from app.scan_repository import ScanRepository
 from app.schemas import (
     ConfirmAssetsRequest,
+    FindingUpdate,
     ProjectCreate,
     ProjectUpdate,
     ScanCreate,
@@ -421,13 +422,14 @@ def list_findings(
     severity: str = "",
     status: str = "",
     rule_id: str = "",
+    system: str = "",
     query: str = "",
     limit: int = 50,
 ) -> dict:
     items, total, stats = _guard(
         lambda: _scans.list_findings(
             project_id, scan_id, severity, status, rule_id, query,
-            max(1, min(limit, 200)), 0,
+            max(1, min(limit, 200)), 0, "1", system,
         )
     )
     return {"items": items, "total": total, "stats": stats}
@@ -436,6 +438,52 @@ def list_findings(
 @server.tool(description="读取单条问题的完整证据、影响、整改建议和状态。")
 def get_finding(project_id: str, finding_id: str) -> dict:
     return _guard(lambda: _scans.get_finding(project_id, finding_id))
+
+
+@server.tool(
+    description=(
+        "更新问题状态、责任人、截止日期或备注。允许的状态为 "
+        "pending/confirmed/false_positive/remediated/verified；"
+        "标记误报必须提供 false_positive_reason。状态变化会写审计和历史。"
+    )
+)
+def update_finding(
+    project_id: str,
+    finding_id: str,
+    status: str | None = None,
+    owner: str | None = None,
+    due_date: str | None = None,
+    false_positive_reason: str = "",
+    note: str = "",
+    actor: str = "MCP Agent",
+) -> dict:
+    payload = _guard(lambda: FindingUpdate.model_validate({
+        "status": status,
+        "owner": owner,
+        "due_date": due_date,
+        "false_positive_reason": false_positive_reason,
+        "note": note,
+    }))
+    return _guard(
+        lambda: _scans.update_finding(project_id, finding_id, payload, actor)
+    )
+
+
+@server.tool(description="读取问题的状态变更历史、责任人和备注。")
+def list_finding_events(project_id: str, finding_id: str) -> dict:
+    return {"items": _guard(
+        lambda: _scans.list_finding_events(project_id, finding_id)
+    )}
+
+
+@server.tool(
+    description=(
+        "返回报告正文与附录的问题选择：正文只含已确认问题和待确认的高优先级问题，"
+        "其余进入附录。"
+    )
+)
+def get_report_selection(project_id: str) -> dict:
+    return _guard(lambda: _scans.report_selection(project_id))
 
 
 @server.resource("checkup://projects", name="体检项目列表", mime_type="application/json")

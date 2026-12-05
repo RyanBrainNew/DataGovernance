@@ -76,4 +76,4 @@ uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 
 CSV/Excel/目录/SFTP 接入、脱敏预览、字段映射建议和资产确认已经落地，详见 `docs/10-source-access-v0.md`。
 
-下一步从 #3（SQLite/MySQL/PostgreSQL 只读连接器）和 #4（规则引擎与 20 条通用规则）开始，二者可在 #2 完成后并行。
+当前 #1–#6 已完成：#1 项目工作区、#2 文件/SFTP 接入、#3 数据库只读连接器、#4 20 条通用规则、#5 12 条病案首页/医保规则、#6 问题工作流。下一步是 #7 三页执行报告与附录。

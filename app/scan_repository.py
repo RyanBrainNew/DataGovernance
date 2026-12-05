@@ -9,7 +9,25 @@ from app.db import Database, now_iso
 from app.errors import AppError
 from app.rule_engine import evaluate, load_context
 from app.rules import RULE_BY_ID, RULE_CATALOG_VERSION
+from app.schemas import FindingUpdate
 from app.source_repository import SourceRepository
+
+
+FINDING_STATUS_LABELS = {
+    "pending": "待确认",
+    "confirmed": "已确认",
+    "false_positive": "误报",
+    "remediated": "已整改",
+    "verified": "已复核",
+}
+SEVERITY_LABELS = {"high": "高", "medium": "中", "low": "低"}
+ALLOWED_TRANSITIONS = {
+    "pending": {"confirmed", "false_positive"},
+    "confirmed": {"remediated", "false_positive", "pending"},
+    "false_positive": {"pending", "confirmed"},
+    "remediated": {"verified", "confirmed"},
+    "verified": {"confirmed"},
+}
 
 
 class ScanRepository:
@@ -145,6 +163,7 @@ class ScanRepository:
         limit: int = 100,
         offset: int = 0,
         tenant_id: str = "1",
+        system: str = "",
     ) -> tuple[list[dict], int, dict]:
         conn = self.db.connect()
         try:
@@ -162,19 +181,27 @@ class ScanRepository:
             if rule_id:
                 clauses.append("f.rule_id = ?")
                 params.append(rule_id)
+            if system:
+                clauses.append("s.system = ?")
+                params.append(system)
             if query:
                 like = f"%{query}%"
                 clauses.append("(f.rule_id LIKE ? OR f.impact LIKE ? OR a.business_name LIKE ?)")
                 params.extend([like, like, like])
             where = f"WHERE {' AND '.join(clauses)}"
             total = conn.execute(
-                f"SELECT COUNT(*) AS n FROM findings f LEFT JOIN assets a ON a.id = f.asset_id {where}",
+                f"SELECT COUNT(*) AS n FROM findings f "
+                f"LEFT JOIN assets a ON a.id = f.asset_id "
+                f"LEFT JOIN data_sources s ON s.id = a.data_source_id {where}",
                 params,
             ).fetchone()["n"]
             rows = conn.execute(
                 f"""
-                SELECT f.*, a.business_name AS asset_name, a.technical_name
-                FROM findings f LEFT JOIN assets a ON a.id = f.asset_id
+                SELECT f.*, a.business_name AS asset_name, a.technical_name,
+                       s.system AS source_system
+                FROM findings f
+                LEFT JOIN assets a ON a.id = f.asset_id
+                LEFT JOIN data_sources s ON s.id = a.data_source_id
                 {where}
                 ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
                          f.updated_at DESC LIMIT ? OFFSET ?
@@ -204,8 +231,11 @@ class ScanRepository:
         conn = self.db.connect()
         try:
             row = conn.execute(
-                "SELECT f.*, a.business_name AS asset_name, a.technical_name "
-                "FROM findings f LEFT JOIN assets a ON a.id = f.asset_id "
+                "SELECT f.*, a.business_name AS asset_name, a.technical_name, "
+                "s.system AS source_system "
+                "FROM findings f "
+                "LEFT JOIN assets a ON a.id = f.asset_id "
+                "LEFT JOIN data_sources s ON s.id = a.data_source_id "
                 "WHERE f.id = ? AND f.project_id = ? AND f.tenant_id = ?",
                 (finding_id, project_id, tenant_id),
             ).fetchone()
@@ -214,6 +244,143 @@ class ScanRepository:
             return self._row_to_finding(conn, row)
         finally:
             conn.close()
+
+    def update_finding(
+        self,
+        project_id: str,
+        finding_id: str,
+        payload: FindingUpdate,
+        actor: str,
+        tenant_id: str = "1",
+    ) -> dict:
+        with self.db.transaction() as conn:
+            row = conn.execute(
+                "SELECT * FROM findings WHERE id = ? AND project_id = ? AND tenant_id = ?",
+                (finding_id, project_id, tenant_id),
+            ).fetchone()
+            if row is None:
+                raise AppError(404, "FINDING_NOT_FOUND", f"找不到问题 {finding_id}")
+            current = row["status"]
+            target = payload.status or current
+            reason = payload.false_positive_reason or row["dismissed_reason"]
+            if target != current:
+                if target not in ALLOWED_TRANSITIONS.get(current, set()):
+                    raise AppError(
+                        409,
+                        "FINDING_STATUS_INVALID",
+                        f"问题状态不能从 {FINDING_STATUS_LABELS.get(current, current)} "
+                        f"直接变为 {FINDING_STATUS_LABELS.get(target, target)}",
+                    )
+                if target == "false_positive" and not reason:
+                    raise AppError(422, "FINDING_REASON_REQUIRED", "标记误报必须填写原因")
+            owner = row["owner"] if payload.owner is None else payload.owner
+            due_date = row["due_date"] if payload.due_date is None else payload.due_date
+            now = now_iso()
+            conn.execute(
+                """
+                UPDATE findings
+                SET status = ?, owner = ?, due_date = ?, dismissed_reason = ?, updated_at = ?
+                WHERE id = ? AND tenant_id = ?
+                """,
+                (target, owner, due_date, reason, now, finding_id, tenant_id),
+            )
+            if target != current:
+                action = "finding.status_changed"
+            elif owner != row["owner"] or due_date != row["due_date"]:
+                action = "finding.assigned"
+            else:
+                action = "finding.updated"
+            event_id = self._next_id(conn, "EVT", "finding_events", tenant_id)
+            conn.execute(
+                """
+                INSERT INTO finding_events(
+                    id, tenant_id, project_id, finding_id, action,
+                    from_status, to_status, owner, due_date, note, actor, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event_id, tenant_id, project_id, finding_id, action,
+                    current, target, owner, due_date, payload.note, actor, now,
+                ),
+            )
+            self._write_audit(
+                conn,
+                "finding",
+                finding_id,
+                action,
+                actor,
+                {
+                    "project_id": project_id,
+                    "from_status": current,
+                    "to_status": target,
+                    "owner": owner,
+                    "due_date": due_date,
+                    "note": payload.note,
+                },
+                tenant_id,
+            )
+        return self.get_finding(project_id, finding_id, tenant_id)
+
+    def list_finding_events(
+        self, project_id: str, finding_id: str, tenant_id: str = "1"
+    ) -> list[dict]:
+        conn = self.db.connect()
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM findings WHERE id = ? AND project_id = ? AND tenant_id = ?",
+                (finding_id, project_id, tenant_id),
+            ).fetchone()
+            if exists is None:
+                raise AppError(404, "FINDING_NOT_FOUND", f"找不到问题 {finding_id}")
+            rows = conn.execute(
+                """
+                SELECT * FROM finding_events
+                WHERE tenant_id = ? AND project_id = ? AND finding_id = ?
+                ORDER BY created_at, id
+                """,
+                (tenant_id, project_id, finding_id),
+            ).fetchall()
+            return [
+                {
+                    "id": row["id"],
+                    "action": row["action"],
+                    "from_status": row["from_status"],
+                    "from_status_label": FINDING_STATUS_LABELS.get(row["from_status"], ""),
+                    "to_status": row["to_status"],
+                    "to_status_label": FINDING_STATUS_LABELS.get(row["to_status"], ""),
+                    "owner": row["owner"],
+                    "due_date": row["due_date"],
+                    "note": row["note"],
+                    "actor": row["actor"],
+                    "created_at": row["created_at"],
+                }
+                for row in rows
+            ]
+        finally:
+            conn.close()
+
+    def report_selection(
+        self, project_id: str, tenant_id: str = "1"
+    ) -> dict:
+        items, _, _ = self.list_findings(
+            project_id, limit=500, tenant_id=tenant_id
+        )
+        body = [
+            item for item in items
+            if item["status"] == "confirmed"
+            or (item["status"] == "pending" and item["severity"] == "high")
+        ]
+        body_ids = {item["id"] for item in body}
+        appendix = [item for item in items if item["id"] not in body_ids]
+        return {
+            "body": body,
+            "appendix": appendix,
+            "summary": {
+                "total": len(items),
+                "body": len(body),
+                "appendix": len(appendix),
+            },
+        }
 
     def _save_results(
         self,
@@ -334,6 +501,18 @@ class ScanRepository:
                         {"scan_id": scan_id, "rule_id": rule.id, "asset_id": asset.asset["id"]},
                         tenant_id,
                     )
+                    conn.execute(
+                        """
+                        INSERT INTO finding_events(
+                            id, tenant_id, project_id, finding_id, action,
+                            from_status, to_status, owner, due_date, note, actor, created_at
+                        ) VALUES (?, ?, ?, ?, 'finding.created', '', 'pending', ?, '', '', ?, ?)
+                        """,
+                        (
+                            self._next_id(conn, "EVT", "finding_events", tenant_id),
+                            tenant_id, project_id, finding_id, rule.owner, actor, now,
+                        ),
+                    )
                 findings_count += 1
 
             duration_ms = int((time.perf_counter() - start) * 1000)
@@ -419,12 +598,16 @@ class ScanRepository:
             "field_ids": field_ids,
             "field_names": field_names,
             "severity": row["severity"],
+            "severity_label": SEVERITY_LABELS.get(row["severity"], row["severity"]),
             "status": row["status"],
+            "status_label": FINDING_STATUS_LABELS.get(row["status"], row["status"]),
             "affected_count": row["affected_count"],
             "evidence": json.loads(row["evidence_json"] or "{}"),
             "impact": row["impact"],
             "recommendation": row["recommendation"],
             "owner": row["owner"],
+            "due_date": row["due_date"] if "due_date" in row.keys() else "",
+            "source_system": row["source_system"] if "source_system" in row.keys() else "",
             "first_seen": row["first_seen"],
             "last_seen": row["last_seen"],
             "dismissed_reason": row["dismissed_reason"],

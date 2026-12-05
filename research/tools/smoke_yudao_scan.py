@@ -15,7 +15,7 @@ CHROME = (
 OUT = Path(__file__).resolve().parents[1] / "source" / "prototype_shots"
 BASE = "http://localhost:5173"
 API = "http://127.0.0.1:48080"
-PROJECT = "MySQL连接器验收医院"
+PROJECT = "HDR规则验收医院"
 
 
 def main() -> None:
@@ -55,7 +55,7 @@ def main() -> None:
         page.goto(f"{BASE}/checkup/scan", wait_until="networkidle")
         page.wait_for_timeout(1200)
         page.locator(".el-select").first.click()
-        page.keyboard.type("MySQL")
+        page.keyboard.type("HDR")
         page.wait_for_timeout(800)
         page.keyboard.press("Enter")
         page.wait_for_timeout(1500)
@@ -67,7 +67,27 @@ def main() -> None:
             print("ROWS", rows)
             print("BODY", ascii(body[:1200]))
             raise SystemExit("扫描页面未加载问题")
+        page.get_by_role("button", name="处理").first.click()
+        dialog = page.locator(".el-dialog:visible")
+        dialog.wait_for(state="visible")
+        dialog.locator(".el-select").first.click()
+        page.wait_for_timeout(500)
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        dialog.locator(".el-form-item").filter(has_text="责任人").locator("input").fill("病案室-李")
+        dialog.locator(".el-form-item").filter(has_text="备注").locator("textarea").fill(
+            "浏览器联调确认"
+        )
+        dialog.get_by_role("button", name="保存").click()
+        page.wait_for_timeout(2000)
+        if "问题已更新" not in page.locator("body").inner_text():
+            raise SystemExit("问题状态更新未成功")
         page.screenshot(path=str(OUT / "yudao_scan.png"), full_page=True)
+        page.get_by_role("button", name="详情").first.click()
+        page.wait_for_timeout(1500)
+        if "状态历史" not in page.locator("body").inner_text():
+            raise SystemExit("问题详情缺少状态历史")
+        page.screenshot(path=str(OUT / "yudao_finding_detail.png"), full_page=True)
         print("scan rows", rows)
         print("console errors", errors)
         if errors:

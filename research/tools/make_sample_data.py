@@ -3,6 +3,7 @@ import json
 import os
 import random
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 
@@ -196,8 +197,16 @@ def make_hdr():
 
 def make_billing():
     rows = []
+    diagnoses = ["J18.900", "I10.x00", "K29.500", "I63.900", "E11.900"]
     for index in range(1, 16):
         total = round(random.uniform(8000, 45000), 2)
+        insurance_pay = round(total * 0.65, 2)
+        self_pay = round(total * 0.35, 2)
+        diagnosis_code = diagnoses[index % len(diagnoses)]
+        if index == 8:
+            diagnosis_code = "K29.500"
+        if index == 11:
+            self_pay = round(self_pay - 100, 2)
         rows.append(
             {
                 "settlement_id": f"S{index:05d}",
@@ -205,8 +214,9 @@ def make_billing():
                 "visit_id": f"V{index:05d}",
                 "drg_code": "" if index in (4, 11) else f"MA{index % 9 + 1:02d}006",
                 "total_cost": total,
-                "insurance_pay": round(total * 0.65, 2),
-                "self_pay": round(total * 0.35, 2),
+                "insurance_pay": insurance_pay,
+                "self_pay": self_pay,
+                "diagnosis_code": diagnosis_code,
                 "admit_date": f"2026-{index % 9 + 1:02d}-{index:02d}",
                 "discharge_date": f"2026-{index % 9 + 1:02d}-{index + 5:02d}",
             }
@@ -293,6 +303,9 @@ def make_surgery():
             start = ""
         if index == 9:
             end = "2026-01-01 08:00:00"
+        if index == 12:
+            start = "2026-05-01 09:00:00"
+            end = "2026-05-01 11:00:00"
         rows.append(
             {
                 "surgery_id": f"OP{index:05d}",
@@ -305,6 +318,67 @@ def make_surgery():
                 "anesthesia_type": "全身麻醉",
                 "asa_score": "II",
                 "surgeon": f"医生{index % 8 + 1}",
+            }
+        )
+    return rows
+
+
+def _age_at(birth: str, at: str) -> int | None:
+    try:
+        born = date.fromisoformat(birth)
+        today = date.fromisoformat(at[:10])
+    except (TypeError, ValueError):
+        return None
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def make_hdr_homepage(visits, patients, settlements, surgery):
+    birth_by_patient = {item["patient_id"]: item["birth_date"] for item in patients}
+    settlement_by_visit = {item["visit_id"]: item for item in settlements}
+    surgery_by_visit = {item["visit_id"]: item for item in surgery}
+    rows = []
+    for visit in visits[:15]:
+        visit_id = visit["visit_id"]
+        admit = visit["admit_date"]
+        discharge = visit["discharge_date"]
+        length_of_stay = ""
+        try:
+            length_of_stay = (date.fromisoformat(discharge) - date.fromisoformat(admit)).days + 1
+        except ValueError:
+            pass
+        age = _age_at(birth_by_patient.get(visit["patient_id"], ""), admit)
+        settlement = settlement_by_visit.get(visit_id, {})
+        operation = surgery_by_visit.get(visit_id, {})
+        total_cost = settlement.get("total_cost", "")
+        disposition = "医嘱离院"
+        if visit_id == "V00002":
+            admit = "2026-11-04"
+            discharge = "2026-11-05"
+            disposition = "转院"
+            length_of_stay = 2
+        if visit_id == "V00001":
+            disposition = "死亡"
+        if visit_id == "V00003":
+            discharge = "2026-04-08"
+            length_of_stay = 3
+        if visit_id == "V00007" and total_cost != "":
+            total_cost = round(float(total_cost) + 100, 2)
+        if visit_id == "V00010" and age is not None:
+            age = age + 10
+        rows.append(
+            {
+                "visit_id": visit_id,
+                "patient_id": visit["patient_id"],
+                "admit_date": admit,
+                "discharge_date": discharge,
+                "length_of_stay": length_of_stay,
+                "age": age if age is not None else "",
+                "primary_diagnosis_code": visit["diagnosis_code"],
+                "primary_operation_code": "" if visit_id == "V00006" else operation.get("operation_code", ""),
+                "total_cost": total_cost,
+                "discharge_disposition": disposition,
+                "death_flag": "否",
+                "transfer_flag": "否",
             }
         )
     return rows
@@ -356,7 +430,8 @@ CREATE TABLE hdr_diagnosis (
 );
 CREATE TABLE billing_settlement (
   settlement_id TEXT PRIMARY KEY, patient_id TEXT, visit_id TEXT, drg_code TEXT,
-  total_cost REAL, insurance_pay REAL, self_pay REAL, admit_date TEXT, discharge_date TEXT
+  total_cost REAL, insurance_pay REAL, self_pay REAL, diagnosis_code TEXT,
+  admit_date TEXT, discharge_date TEXT
 );
 CREATE TABLE billing_fee_detail (
   settlement_id TEXT, item_code TEXT, item_name TEXT, amount REAL
@@ -379,6 +454,12 @@ CREATE TABLE drug_order (
   order_id TEXT PRIMARY KEY, patient_id TEXT, visit_id TEXT, drug_code TEXT,
   drug_name TEXT, generic_name TEXT, dose TEXT, dose_unit TEXT, route TEXT, start_time TEXT
 );
+CREATE TABLE hdr_homepage (
+  visit_id TEXT PRIMARY KEY, patient_id TEXT, admit_date TEXT, discharge_date TEXT,
+  length_of_stay INTEGER, age INTEGER, primary_diagnosis_code TEXT,
+  primary_operation_code TEXT, total_cost REAL, discharge_disposition TEXT,
+  death_flag TEXT, transfer_flag TEXT
+);
 """
 
 
@@ -395,6 +476,7 @@ def main():
     followup = make_followup()
     surgery = make_surgery()
     drugs = make_drugs()
+    homepage = make_hdr_homepage(visits, patients, billing, surgery)
 
     tables = {
         "patient_master.csv": (["patient_id", "empi_id", "name", "id_card", "phone", "gender", "birth_date", "address", "created_at", "updated_at"], patients),
@@ -402,12 +484,13 @@ def main():
         "progress_note.csv": (["note_id", "visit_id", "patient_id", "record_time", "record_type", "chief_complaint", "present_illness", "past_history", "physical_exam", "diagnosis", "treatment", "doctor_name", "dept_name"], notes),
         "lab_result.csv": (["report_id", "patient_id", "visit_id", "item_code", "item_name", "result_value", "unit", "reference_range", "report_time"], labs),
         "hdr_diagnosis.csv": (["patient_id", "visit_id", "diagnosis_type", "diagnosis_code", "diagnosis_name", "admit_condition", "diagnosis_order", "doctor_name"], hdr),
-        "billing_settlement.csv": (["settlement_id", "patient_id", "visit_id", "drg_code", "total_cost", "insurance_pay", "self_pay", "admit_date", "discharge_date"], billing),
+        "billing_settlement.csv": (["settlement_id", "patient_id", "visit_id", "drg_code", "total_cost", "insurance_pay", "self_pay", "diagnosis_code", "admit_date", "discharge_date"], billing),
         "billing_fee_detail.csv": (["settlement_id", "item_code", "item_name", "amount"], fees),
         "path_report.csv": (["report_id", "patient_id", "visit_id", "specimen", "pathology_type", "tumor_size", "tnm", "ihc", "report_text", "report_time"], path),
         "followup_visit.csv": (["followup_id", "patient_id", "planned_date", "followup_date", "ecog", "recurrence", "treatment", "image_result", "followup_status", "lost_reason"], followup),
         "surgery_anesthesia.csv": (["surgery_id", "patient_id", "visit_id", "operation_code", "operation_name", "operation_start", "operation_end", "anesthesia_type", "asa_score", "surgeon"], surgery),
         "drug_order.csv": (["order_id", "patient_id", "visit_id", "drug_code", "drug_name", "generic_name", "dose", "dose_unit", "route", "start_time"], drugs),
+        "hdr_homepage.csv": (["visit_id", "patient_id", "admit_date", "discharge_date", "length_of_stay", "age", "primary_diagnosis_code", "primary_operation_code", "total_cost", "discharge_disposition", "death_flag", "transfer_flag"], homepage),
     }
 
     for filename, (columns, rows) in tables.items():
@@ -452,6 +535,15 @@ def main():
             {"id": "followup_missing", "table": "followup_visit", "description": "部分随访日期为空，状态仍为进行中", "expected_rule": "随访日期缺失/失访未标记"},
             {"id": "surgery_time", "table": "surgery_anesthesia", "description": "部分手术开始/结束时间为空或倒挂", "expected_rule": "手术记录时间空洞"},
             {"id": "drug_alias", "table": "drug_order", "description": "立普妥与阿托伐他汀钙片混用，剂量单位 mg/g 混用", "expected_rule": "药品名称/剂量单位未归一"},
+            {"id": "hdr_homepage_missing_operation", "table": "hdr_homepage", "description": "V00006 有手术记录但首页主要手术编码为空", "expected_rule": "主要手术编码缺失"},
+            {"id": "hdr_homepage_dates", "table": "hdr_homepage", "description": "V00002 首页入院/出院日期与 HIS 不一致", "expected_rule": "入院/出院日期与 HIS 不一致"},
+            {"id": "hdr_homepage_los", "table": "hdr_homepage", "description": "V00003 住院天数与日期差不一致", "expected_rule": "住院天数与日期差不一致"},
+            {"id": "hdr_diagnosis_mismatch", "table": "hdr_homepage/billing_settlement", "description": "V00008 首页与结算清单主要诊断不一致", "expected_rule": "首页与结算清单主要诊断不一致"},
+            {"id": "hdr_cost_mismatch", "table": "hdr_homepage/billing_settlement", "description": "V00007 首页与结算清单总费用不一致", "expected_rule": "首页与结算清单总费用不一致"},
+            {"id": "hdr_surgery_outside", "table": "surgery_anesthesia", "description": "V00012 手术日期不在住院期间", "expected_rule": "手术日期不在住院期间"},
+            {"id": "hdr_age_mismatch", "table": "hdr_homepage", "description": "V00010 首页年龄与出生日期不一致", "expected_rule": "年龄与出生日期不一致"},
+            {"id": "hdr_discharge_mismatch", "table": "hdr_homepage", "description": "V00001 离院方式为死亡但死亡标记为否", "expected_rule": "离院方式与死亡/转院记录不一致"},
+            {"id": "insurance_money_mismatch", "table": "billing_settlement", "description": "S00011 医保支付+个人自付不等于总费用", "expected_rule": "医保支付+个人自付≠总费用"},
         ],
     }
     (ROOT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

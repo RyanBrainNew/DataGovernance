@@ -74,7 +74,7 @@ def confirm_file_assets(client: TestClient, project_id: str, path: Path, source_
     return {"source_id": source_id, "count": len(assets)}
 
 
-def test_scan_runs_20_rules_and_hits_synthetic_issues(
+def test_scan_runs_32_rules_and_hits_synthetic_issues(
     client: TestClient, project_payload: dict
 ):
     project = active_project(client, project_payload)
@@ -84,8 +84,8 @@ def test_scan_runs_20_rules_and_hits_synthetic_issues(
     assert response.status_code == 200, response.text
     scan = response.json()
     assert scan["status"] == "completed"
-    assert scan["stats"]["rules"] == 20
-    assert scan["stats"]["rule_results"] >= 20
+    assert scan["stats"]["rules"] == 32
+    assert scan["stats"]["rule_results"] >= 32
     assert scan["stats"]["findings"] >= 8
     assert scan["stats"]["errors"] == 0
     assert scan["stats"]["status_counts"]["pass"] > 0
@@ -94,6 +94,7 @@ def test_scan_runs_20_rules_and_hits_synthetic_issues(
     findings = client.get(f"/api/projects/{project['id']}/findings").json()
     rule_ids = {item["rule_id"] for item in findings["items"]}
     assert {"GEN-002", "GEN-004", "GEN-005", "GEN-007", "GEN-009", "GEN-011", "GEN-014", "GEN-016", "GEN-017"} <= rule_ids
+    assert {f"HDR-{index:03d}" for index in range(1, 13)} <= rule_ids
     assert findings["stats"]["high"] > 0
     for item in findings["items"]:
         assert item["recommendation"]
@@ -122,8 +123,8 @@ def test_repeat_scan_updates_without_duplicate_findings(
     second = client.get(f"/api/projects/{project['id']}/findings").json()
     second_ids = {item["id"] for item in second["items"]}
 
-    assert first_scan["stats"]["rules"] == 20
-    assert second_scan["stats"]["rules"] == 20
+    assert first_scan["stats"]["rules"] == 32
+    assert second_scan["stats"]["rules"] == 32
     assert first_ids <= second_ids
     assert second["total"] >= first["total"]
     assert len(second_ids) == second["total"]
@@ -163,7 +164,7 @@ def test_sqlite_database_connector_preview_and_scan(
     )
     assert tested.status_code == 200, tested.text
     assert tested.json()["ok"] is True
-    assert tested.json()["table_count"] == 11
+    assert tested.json()["table_count"] == 12
     assert tested.json()["read_only"] is True
 
     preview = client.post(
@@ -172,7 +173,7 @@ def test_sqlite_database_connector_preview_and_scan(
     )
     assert preview.status_code == 200, preview.text
     data = preview.json()
-    assert len(data["items"]) == 11
+    assert len(data["items"]) == 12
     assert {item["encoding"] for item in data["items"]} == {"database"}
 
     assets = []
@@ -207,7 +208,7 @@ def test_sqlite_database_connector_preview_and_scan(
     assert confirmed.status_code == 200, confirmed.text
     scan = client.post(f"/api/projects/{project['id']}/scans", json={}).json()
     assert scan["status"] == "completed"
-    assert scan["stats"]["assets"] == 11
+    assert scan["stats"]["assets"] == 12
     assert scan["stats"]["findings"] >= 8
 
 
@@ -297,6 +298,93 @@ def test_database_scan_uses_full_source_config(
     assert scan.json()["stats"]["errors"] == 0
     assert seen
     assert seen[0]["config"]["credential_env"] == "DEMO_DB_PASSWORD"
+
+
+def test_finding_workflow_requires_reason_and_keeps_history(
+    client: TestClient, project_payload: dict
+):
+    project = active_project(client, project_payload)
+    confirm_file_assets(client, project["id"], CSV_DIR)
+    client.post(f"/api/projects/{project['id']}/scans", json={})
+    items = client.get(f"/api/projects/{project['id']}/findings").json()["items"]
+    finding = next(item for item in items if item["severity"] == "high")
+    url = f"/api/projects/{project['id']}/findings/{finding['id']}"
+
+    updated = client.patch(
+        url,
+        json={
+            "status": "confirmed",
+            "owner": "李主任",
+            "due_date": "2026-12-20",
+            "note": "已与病案室确认",
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["status"] == "confirmed"
+    assert updated.json()["owner"] == "李主任"
+    assert updated.json()["due_date"] == "2026-12-20"
+
+    events = client.get(f"{url}/events").json()["items"]
+    assert len(events) >= 2
+    assert events[0]["to_status"] == "pending"
+    assert events[-1]["to_status"] == "confirmed"
+    assert events[-1]["actor"] == "交付负责人"
+
+    invalid = client.patch(url, json={"status": "verified"})
+    assert invalid.status_code == 409
+
+    missing_reason = client.patch(url, json={"status": "false_positive"})
+    assert missing_reason.status_code == 422
+    assert "误报" in missing_reason.json()["error"]["message"]
+
+    dismissed = client.patch(
+        url,
+        json={"status": "false_positive", "false_positive_reason": "源数据口径差异，已确认非质量问题"},
+    )
+    assert dismissed.status_code == 200, dismissed.text
+    assert dismissed.json()["dismissed_reason"]
+
+    history = client.get(f"{url}/events").json()["items"]
+    assert history[-1]["to_status"] == "false_positive"
+
+
+def test_findings_filter_by_source_system(client: TestClient, project_payload: dict):
+    project = active_project(client, project_payload)
+    confirm_file_assets(client, project["id"], CSV_DIR)
+    client.post(f"/api/projects/{project['id']}/scans", json={})
+
+    his = client.get(
+        f"/api/projects/{project['id']}/findings", params={"system": "HIS"}
+    ).json()
+    emr = client.get(
+        f"/api/projects/{project['id']}/findings", params={"system": "EMR"}
+    ).json()
+    assert his["total"] > 0
+    assert {item["source_system"] for item in his["items"]} == {"HIS"}
+    assert emr["total"] == 0
+
+
+def test_report_selection_body_and_appendix(client: TestClient, project_payload: dict):
+    project = active_project(client, project_payload)
+    confirm_file_assets(client, project["id"], CSV_DIR)
+    client.post(f"/api/projects/{project['id']}/scans", json={})
+    items = client.get(f"/api/projects/{project['id']}/findings").json()["items"]
+    confirmed = next(item for item in items if item["severity"] == "high")
+    client.patch(
+        f"/api/projects/{project['id']}/findings/{confirmed['id']}",
+        json={"status": "confirmed", "owner": "李主任"},
+    )
+    selection = client.app.state.scans.report_selection(project["id"])
+    body_ids = {item["id"] for item in selection["body"]}
+    appendix_ids = {item["id"] for item in selection["appendix"]}
+    assert confirmed["id"] in body_ids
+    assert all(
+        item["status"] == "confirmed"
+        or (item["status"] == "pending" and item["severity"] == "high")
+        for item in selection["body"]
+    )
+    assert body_ids.isdisjoint(appendix_ids)
+    assert selection["summary"]["total"] == len(body_ids) + len(appendix_ids)
 
 
 def test_scan_requires_active_project(client: TestClient, project_payload: dict):

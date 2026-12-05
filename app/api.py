@@ -18,6 +18,7 @@ from app.scan_repository import ScanRepository
 from app.schemas import (
     ActivateRequest,
     ConfirmAssetsRequest,
+    FindingUpdate,
     ProjectCreate,
     ProjectUpdate,
     ScanCreate,
@@ -349,6 +350,7 @@ def list_findings(
     severity: str = Query(default="", max_length=20),
     status: str = Query(default="", max_length=30),
     rule_id: str = Query(default="", max_length=20),
+    system: str = Query(default="", max_length=20),
     q: str = Query(default="", max_length=80),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -356,7 +358,7 @@ def list_findings(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     items, total, stats = repo.list_findings(
-        project_id, scan_id, severity, status, rule_id, q, limit, offset, tenant_id
+        project_id, scan_id, severity, status, rule_id, q, limit, offset, tenant_id, system
     )
     return {
         "items": items,
@@ -375,4 +377,38 @@ def get_finding(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     return repo.get_finding(project_id, finding_id, tenant_id)
+
+
+@router.patch("/projects/{project_id}/findings/{finding_id}")
+def update_finding(
+    project_id: str,
+    finding_id: str,
+    payload: FindingUpdate,
+    repo: ScanRepository = Depends(get_scan_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.update_finding(project_id, finding_id, payload, actor, tenant_id)
+
+
+@router.put("/projects/{project_id}/findings/{finding_id}")
+def replace_finding(
+    project_id: str,
+    finding_id: str,
+    payload: FindingUpdate,
+    repo: ScanRepository = Depends(get_scan_repo),
+    actor: str = Depends(get_actor),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.update_finding(project_id, finding_id, payload, actor, tenant_id)
+
+
+@router.get("/projects/{project_id}/findings/{finding_id}/events")
+def list_finding_events(
+    project_id: str,
+    finding_id: str,
+    repo: ScanRepository = Depends(get_scan_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return {"items": repo.list_finding_events(project_id, finding_id, tenant_id)}
 

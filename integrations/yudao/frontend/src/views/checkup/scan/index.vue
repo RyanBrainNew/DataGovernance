@@ -137,6 +137,16 @@
             <el-option label="已复核" value="verified" />
           </el-select>
         </el-form-item>
+        <el-form-item label="系统">
+          <el-select v-model="findingQuery.system" clearable placeholder="全部" class="!w-130px">
+            <el-option
+              v-for="system in currentProject?.scope.systems || []"
+              :key="system.code"
+              :label="system.name || system.code"
+              :value="system.code"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="规则">
           <el-select v-model="findingQuery.ruleId" clearable filterable placeholder="全部" class="!w-170px">
             <el-option v-for="rule in ruleCatalog" :key="rule.id" :label="`${rule.id} ${rule.name}`" :value="rule.id" />
@@ -165,6 +175,9 @@
           <template #default="scope">{{ scope.row.affected_count }}</template>
         </el-table-column>
         <el-table-column label="责任人" prop="owner" width="120" />
+        <el-table-column label="截止日期" width="110">
+          <template #default="scope">{{ scope.row.due_date || '—' }}</template>
+        </el-table-column>
         <el-table-column label="状态" width="100">
           <template #default="scope">
             <el-tag size="small" effect="plain">{{ findingStatusLabel(scope.row.status) }}</el-tag>
@@ -176,9 +189,17 @@
             <span class="scan-muted">{{ formatDateTime(scope.row.last_seen) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right">
           <template #default="scope">
             <el-button link type="primary" @click="openFinding(scope.row)">详情</el-button>
+            <el-button
+              link
+              type="primary"
+              v-hasPermi="['checkup:finding:manage']"
+              @click="openAction(scope.row)"
+            >
+              处理
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -224,9 +245,27 @@
           <el-descriptions-item label="字段">{{ findingDetail.field_names.join('、') || '—' }}</el-descriptions-item>
           <el-descriptions-item label="影响条数">{{ findingDetail.affected_count }}</el-descriptions-item>
           <el-descriptions-item label="责任人">{{ findingDetail.owner }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ findingDetail.status_label }}</el-descriptions-item>
+          <el-descriptions-item label="截止日期">{{ findingDetail.due_date || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="来源系统">{{ findingDetail.source_system || '—' }}</el-descriptions-item>
           <el-descriptions-item label="首次发现">{{ formatDateTime(findingDetail.first_seen) }}</el-descriptions-item>
           <el-descriptions-item label="最近发现">{{ formatDateTime(findingDetail.last_seen) }}</el-descriptions-item>
         </el-descriptions>
+        <div class="scan-section-title">状态历史</div>
+        <el-table :data="findingEvents" size="small" v-loading="findingEventsLoading">
+          <el-table-column label="时间" width="150">
+            <template #default="scope">{{ formatDateTime(scope.row.created_at) }}</template>
+          </el-table-column>
+          <el-table-column label="变更" min-width="170">
+            <template #default="scope">
+              {{ scope.row.from_status_label || '—' }} →
+              {{ scope.row.to_status_label || '—' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="责任人" prop="owner" width="100" />
+          <el-table-column label="操作人" prop="actor" width="130" />
+          <el-table-column label="备注" prop="note" min-width="140" />
+        </el-table>
         <div class="scan-section-title">业务影响</div>
         <div>{{ findingDetail.impact }}</div>
         <div class="scan-section-title">整改建议</div>
@@ -236,6 +275,54 @@
       </template>
     </div>
   </el-drawer>
+
+  <el-dialog v-model="findingActionVisible" title="处理问题" width="560px">
+    <el-form label-width="96px">
+      <el-form-item label="当前问题">
+        <span>{{ actionFinding?.rule_id }} {{ actionFinding?.rule_name }}</span>
+      </el-form-item>
+      <el-form-item label="变更状态">
+        <el-select v-model="actionForm.status" clearable placeholder="仅更新责任人/截止日期" class="!w-full">
+          <el-option
+            v-for="item in actionStatusOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="责任人">
+        <el-input v-model="actionForm.owner" maxlength="40" />
+      </el-form-item>
+      <el-form-item label="截止日期">
+        <el-date-picker
+          v-model="actionForm.dueDate"
+          type="date"
+          value-format="YYYY-MM-DD"
+          placeholder="选择截止日期"
+          class="!w-full"
+        />
+      </el-form-item>
+      <el-form-item v-if="actionForm.status === 'false_positive'" label="误报原因">
+        <el-input
+          v-model="actionForm.reason"
+          type="textarea"
+          :rows="3"
+          maxlength="500"
+          placeholder="必填：说明为什么判定为误报"
+        />
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="actionForm.note" type="textarea" :rows="2" maxlength="500" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="findingActionVisible = false">取消</el-button>
+      <el-button type="primary" :loading="findingActionSaving" @click="submitAction">
+        保存
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -263,6 +350,44 @@ const runs = ref<any[]>([])
 const findingVisible = ref(false)
 const findingDetailLoading = ref(false)
 const findingDetail = ref<ScanApi.CheckupFinding>()
+const findingEvents = ref<ScanApi.CheckupFindingEvent[]>([])
+const findingEventsLoading = ref(false)
+const findingActionVisible = ref(false)
+const findingActionSaving = ref(false)
+const actionFinding = ref<ScanApi.CheckupFinding>()
+const actionForm = reactive({
+  status: '',
+  owner: '',
+  dueDate: '',
+  reason: '',
+  note: ''
+})
+
+const currentProject = computed(() => projects.value.find((item) => item.id === projectId.value))
+
+const actionStatusOptions = computed(() => {
+  const transitions: Record<string, { value: string; label: string }[]> = {
+    pending: [
+      { value: 'confirmed', label: '已确认' },
+      { value: 'false_positive', label: '误报' }
+    ],
+    confirmed: [
+      { value: 'remediated', label: '已整改' },
+      { value: 'false_positive', label: '误报' },
+      { value: 'pending', label: '退回待确认' }
+    ],
+    false_positive: [
+      { value: 'pending', label: '重新打开' },
+      { value: 'confirmed', label: '改为已确认' }
+    ],
+    remediated: [
+      { value: 'verified', label: '已复核' },
+      { value: 'confirmed', label: '退回已确认' }
+    ],
+    verified: [{ value: 'confirmed', label: '退回已确认' }]
+  }
+  return transitions[actionFinding.value?.status || 'pending'] || []
+})
 
 const findingQuery = reactive({
   pageNo: 1,
@@ -271,6 +396,7 @@ const findingQuery = reactive({
   severity: '',
   status: '',
   ruleId: '',
+  system: '',
   q: ''
 })
 
@@ -318,6 +444,7 @@ const loadFindings = async () => {
       severity: findingQuery.severity || undefined,
       status: findingQuery.status || undefined,
       ruleId: findingQuery.ruleId || undefined,
+      system: findingQuery.system || undefined,
       q: findingQuery.q || undefined,
       limit: findingQuery.pageSize,
       offset: (findingQuery.pageNo - 1) * findingQuery.pageSize
@@ -364,6 +491,7 @@ const resetFindingQuery = () => {
   findingQuery.severity = ''
   findingQuery.status = ''
   findingQuery.ruleId = ''
+  findingQuery.system = ''
   findingQuery.q = ''
   handleFindingQuery()
 }
@@ -382,10 +510,53 @@ const openRuns = async (scan?: ScanApi.CheckupScan) => {
 const openFinding = async (row: ScanApi.CheckupFinding) => {
   findingVisible.value = true
   findingDetailLoading.value = true
+  findingEventsLoading.value = true
   try {
-    findingDetail.value = await ScanApi.getCheckupFinding(projectId.value, row.id)
+    const [detail, events] = await Promise.all([
+      ScanApi.getCheckupFinding(projectId.value, row.id),
+      ScanApi.getCheckupFindingEvents(projectId.value, row.id)
+    ])
+    findingDetail.value = detail
+    findingEvents.value = events.items
   } finally {
     findingDetailLoading.value = false
+    findingEventsLoading.value = false
+  }
+}
+
+const openAction = (row: ScanApi.CheckupFinding) => {
+  actionFinding.value = row
+  actionForm.status = ''
+  actionForm.owner = row.owner
+  actionForm.dueDate = row.due_date || ''
+  actionForm.reason = ''
+  actionForm.note = ''
+  findingActionVisible.value = true
+}
+
+const submitAction = async () => {
+  if (!actionFinding.value) return
+  if (actionForm.status === 'false_positive' && !actionForm.reason.trim()) {
+    ElMessage.error('标记误报必须填写原因')
+    return
+  }
+  findingActionSaving.value = true
+  try {
+    await ScanApi.updateCheckupFinding(projectId.value, actionFinding.value.id, {
+      status: actionForm.status || undefined,
+      owner: actionForm.owner,
+      due_date: actionForm.dueDate || '',
+      false_positive_reason: actionForm.reason,
+      note: actionForm.note
+    })
+    ElMessage.success('问题已更新')
+    findingActionVisible.value = false
+    await loadFindings()
+    if (findingVisible.value && findingDetail.value?.id === actionFinding.value.id) {
+      await openFinding(actionFinding.value)
+    }
+  } finally {
+    findingActionSaving.value = false
   }
 }
 

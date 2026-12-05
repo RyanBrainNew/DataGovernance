@@ -254,3 +254,29 @@ class ConfirmAssetsRequest(BaseModel):
 class ScanCreate(BaseModel):
     rule_ids: list[str] | None = Field(default=None, max_length=32)
 
+
+class FindingUpdate(BaseModel):
+    status: Literal[
+        "pending", "confirmed", "false_positive", "remediated", "verified"
+    ] | None = None
+    owner: str | None = Field(default=None, max_length=40)
+    due_date: str | None = Field(default=None, max_length=10)
+    false_positive_reason: str = Field(default="", max_length=500)
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("owner", "due_date", "false_positive_reason", "note", mode="before")
+    @classmethod
+    def strip_finding_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_workflow(self):
+        if self.due_date:
+            try:
+                date.fromisoformat(self.due_date)
+            except ValueError as exc:
+                raise ValueError("截止日期格式应为 YYYY-MM-DD") from exc
+        if self.status == "false_positive" and not self.false_positive_reason:
+            raise ValueError("标记误报必须填写原因")
+        return self
+

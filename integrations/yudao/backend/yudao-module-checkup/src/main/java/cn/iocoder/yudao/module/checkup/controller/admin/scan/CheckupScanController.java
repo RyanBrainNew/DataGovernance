@@ -76,11 +76,12 @@ public class CheckupScanController {
             @RequestParam(value = "severity", required = false) String severity,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "ruleId", required = false) String ruleId,
+            @RequestParam(value = "system", required = false) String system,
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "limit", defaultValue = "100") Integer limit,
             @RequestParam(value = "offset", defaultValue = "0") Integer offset) {
         return success(checkupServiceClient.listFindings(
-                projectId, scanId, severity, status, ruleId, q, limit, offset
+                projectId, scanId, severity, status, ruleId, system, q, limit, offset
         ));
     }
 
@@ -91,6 +92,27 @@ public class CheckupScanController {
             @RequestParam("projectId") String projectId,
             @RequestParam("id") String id) {
         return success(checkupServiceClient.getFinding(projectId, id));
+    }
+
+    @PutMapping("/finding/update")
+    @Operation(summary = "更新问题状态与责任人")
+    @PreAuthorize("@ss.hasPermission('checkup:finding:manage')")
+    public CommonResult<JsonNode> updateFinding(@RequestBody ObjectNode body) {
+        String projectId = required(body, "project_id");
+        String id = required(body, "id");
+        ObjectNode payload = body.deepCopy();
+        payload.remove("project_id");
+        payload.remove("id");
+        return success(checkupServiceClient.updateFinding(projectId, id, payload));
+    }
+
+    @GetMapping("/finding/events")
+    @Operation(summary = "获得问题状态历史")
+    @PreAuthorize("@ss.hasPermission('checkup:finding:query')")
+    public CommonResult<JsonNode> getFindingEvents(
+            @RequestParam("projectId") String projectId,
+            @RequestParam("id") String id) {
+        return success(checkupServiceClient.listFindingEvents(projectId, id));
     }
 
     private String required(ObjectNode body, String field) {

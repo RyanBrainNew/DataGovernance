@@ -79,7 +79,7 @@ def confirm_assets(client: TestClient, project_id: str, source_id: str, preview_
     )
 
 
-def test_source_preview_confirm_11_csv_and_audit(
+def test_source_preview_confirm_12_csv_and_audit(
     client: TestClient, project_payload: dict, db_file: Path
 ):
     project = active_project(client, project_payload)
@@ -87,7 +87,7 @@ def test_source_preview_confirm_11_csv_and_audit(
     assert source["status"] == "pending"
 
     data = preview(client, project["id"], source["id"])
-    assert len(data["items"]) == 11
+    assert len(data["items"]) == 12
     assert data["errors"] == []
     assert data["preview_token"]
     assert all(item["row_count"] > 0 for item in data["items"])
@@ -103,12 +103,12 @@ def test_source_preview_confirm_11_csv_and_audit(
     stored = confirm_assets(client, project["id"], source["id"], data)
     assert stored.status_code == 200, stored.text
     result = stored.json()
-    assert result["created"] == 11
-    assert result["asset_count"] == 11
+    assert result["created"] == 12
+    assert result["asset_count"] == 12
     assert result["source"]["status"] == "connected"
 
     assets = client.get(f"/api/projects/{project['id']}/assets").json()
-    assert assets["total"] == 11
+    assert assets["total"] == 12
     assert assets["stats"]["rows"] > 0
     assert assets["stats"]["fields"] > 0
 
