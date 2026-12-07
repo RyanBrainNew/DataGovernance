@@ -113,6 +113,13 @@ if (Test-Path $viewTarget) {
 }
 Copy-Item -LiteralPath $viewSource -Destination $viewTarget -Recurse -Force
 
+# 4.0 替换芋道演示首页为体检工作区入口
+$homeSource = Join-Path $PSScriptRoot 'frontend\src\views\Home\Index.vue'
+$homeTarget = Join-Path $UiRoot 'src\views\Home'
+New-Item -ItemType Directory -Force -Path $homeTarget | Out-Null
+Copy-Item -LiteralPath $homeSource -Destination (Join-Path $homeTarget 'Index.vue') -Force
+Write-Host '已替换芋道演示首页为体检工作区入口'
+
 # 4.1 隐藏芋道自带的“首页”侧栏入口，导航只保留系统管理与数据治理体检
 $remainingRoute = Join-Path $UiRoot 'src\router\modules\remaining.ts'
 $remainingText = Get-Content -LiteralPath $remainingRoute -Raw -Encoding UTF8

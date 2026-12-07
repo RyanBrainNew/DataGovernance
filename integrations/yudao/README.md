@@ -127,6 +127,7 @@ COMMIT;
 - 扫描与问题、执行报告页面。
 - AI 接入：项目会话、结构化建议、两阶段确认、工具轨迹、MCP 服务状态。
 - 项目详情「AI 状态」：最近会话、待确认数、最近建议摘要。
+- 首页：`apply.ps1` 会用 overlay 的 `frontend/src/views/Home/Index.vue` 替换芋道演示首页，只保留体检工作区入口。
 - 菜单与按钮权限，包含 `checkup:agent:query` / `checkup:agent:confirm`。
 - 租户隔离与操作人审计。
 
