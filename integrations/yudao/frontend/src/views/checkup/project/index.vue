@@ -265,6 +265,24 @@
         <div class="checkup-section-title">下一步</div>
         <el-alert type="info" :closable="false" :title="detail.next_step" />
 
+        <div class="checkup-section-title">AI 状态</div>
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="最近会话">
+            {{ agentStatus ? formatDateTime(agentStatus.last_session_at) : '暂无' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="待人工确认">
+            <el-tag :type="agentStatus?.pending_confirmations ? 'warning' : 'info'" size="small">
+              {{ agentStatus?.pending_confirmations || 0 }} 条
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="最近建议" :span="2">
+            {{ agentStatus?.last_suggestion || '暂无 AI 建议' }}
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-button class="mt-8px" size="small" type="primary" plain @click="openAgent">
+          <Icon icon="ep:magic-stick" class="mr-4px" />打开 AI 接入
+        </el-button>
+
         <div class="checkup-section-title">审计日志</div>
         <el-timeline>
           <el-timeline-item
@@ -296,9 +314,12 @@
 
 <script lang="ts" setup>
 import * as CheckupApi from '@/api/checkup/project'
+import * as AgentApi from '@/api/checkup/agent'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 
 defineOptions({ name: 'CheckupProject' })
+const router = useRouter()
 
 const loading = ref(true)
 const list = ref<CheckupApi.CheckupProject[]>([])
@@ -462,6 +483,7 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<CheckupApi.CheckupProject>()
 const audit = ref<CheckupApi.CheckupAuditEvent[]>([])
+const agentStatus = ref<AgentApi.AgentProjectStatus>()
 
 const openDetail = async (row: CheckupApi.CheckupProject) => {
   detailVisible.value = true
@@ -469,9 +491,19 @@ const openDetail = async (row: CheckupApi.CheckupProject) => {
   try {
     detail.value = await CheckupApi.getCheckupProject(row.id)
     audit.value = (await CheckupApi.getCheckupProjectAudit(row.id)).items
+    try {
+      agentStatus.value = await AgentApi.getAgentProjectStatus(row.id)
+    } catch {
+      agentStatus.value = undefined
+    }
   } finally {
     detailLoading.value = false
   }
+}
+
+const openAgent = () => {
+  if (!detail.value) return
+  router.push({ path: '/checkup/agent', query: { projectId: detail.value.id } })
 }
 
 const handleActivate = async (row: CheckupApi.CheckupProject) => {

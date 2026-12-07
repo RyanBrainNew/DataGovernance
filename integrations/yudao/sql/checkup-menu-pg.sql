@@ -1,6 +1,6 @@
 -- 数据治理体检菜单与权限（PostgreSQL）
 -- 适用：芋道 ruoyi-vue-pro 2026.10-SNAPSHOT / PostgreSQL
--- 菜单 ID 使用 910000–910022，避免与现有自增区间冲突。
+-- 菜单 ID 使用 910000–910033，避免与现有自增区间冲突。
 
 INSERT INTO system_menu
 (id, name, permission, type, sort, parent_id, path, icon, component,

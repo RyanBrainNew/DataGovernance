@@ -355,6 +355,52 @@ public class CheckupServiceClient {
         );
     }
 
+    public JsonNode getAgentExamples() {
+        return request(HttpMethod.GET, url("/api/agent/examples"), null);
+    }
+
+    public JsonNode getAgentMcpStatus() {
+        return request(HttpMethod.GET, url("/api/agent/mcp-status"), null);
+    }
+
+    public JsonNode getAgentProjectStatus(String projectId) {
+        return request(
+                HttpMethod.GET,
+                url("/api/projects/" + projectId + "/agent-status"),
+                null
+        );
+    }
+
+    public JsonNode createAgentSession(String projectId) {
+        ObjectNode body = objectMapper.createObjectNode().put("project_id", projectId);
+        return request(HttpMethod.POST, url("/api/agent/sessions"), body);
+    }
+
+    public JsonNode sendAgentMessage(String sessionId, String message) {
+        ObjectNode body = objectMapper.createObjectNode().put("message", message);
+        return request(
+                HttpMethod.POST,
+                url("/api/agent/sessions/" + sessionId + "/messages"),
+                body
+        );
+    }
+
+    public JsonNode confirmAgent(String confirmationId) {
+        return request(
+                HttpMethod.POST,
+                url("/api/agent/confirmations/" + confirmationId + "/commit"),
+                null
+        );
+    }
+
+    public JsonNode getAgentTrace(String projectId, Integer limit) {
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(url("/api/agent/trace"))
+                .queryParam("project_id", projectId)
+                .queryParam("limit", limit == null ? 50 : limit);
+        return request(HttpMethod.GET, builder.build().toUriString(), null);
+    }
+
     private JsonNode request(HttpMethod method, String rawUrl, Object body, Object... uriVariables) {
         HttpHeaders headers = buildHeaders();
         HttpEntity<?> entity = new HttpEntity<>(body, headers);

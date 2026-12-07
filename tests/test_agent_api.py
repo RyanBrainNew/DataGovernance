@@ -57,6 +57,14 @@ def test_conversation_prepares_real_canvas_and_commits_once(
 
     assets = client.get(f"/api/projects/{project['id']}/assets").json()
     assert assets["total"] == 0
+    status = client.get(f"/api/projects/{project['id']}/agent-status").json()
+    assert status["last_session_stage"] == "preview_ready"
+    assert status["pending_confirmations"] == 1
+    assert "12 个资产" in status["last_suggestion"]
+
+    mcp = client.get("/api/agent/mcp-status").json()
+    assert mcp["services"][0]["name"] == "checkup-mcp"
+    assert mcp["services"][0]["tool_count"] >= 30
 
     wrong_actor = client.post(
         f"/api/agent/confirmations/{turn['confirmation']['id']}/commit",
@@ -73,6 +81,9 @@ def test_conversation_prepares_real_canvas_and_commits_once(
     assert committed.json()["stage"] == "committed"
     assert len(committed.json()["assets"]) == 12
     assert client.get(f"/api/projects/{project['id']}/assets").json()["total"] == 12
+    committed_status = client.get(f"/api/projects/{project['id']}/agent-status").json()
+    assert committed_status["pending_confirmations"] == 0
+    assert committed_status["last_session_stage"] == "committed"
 
     again = client.post(
         f"/api/agent/confirmations/{turn['confirmation']['id']}/commit",

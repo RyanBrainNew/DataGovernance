@@ -40,6 +40,11 @@ $menuSql = Join-Path $PSScriptRoot '..\sql\checkup-menu-pg.sql'
 docker cp $menuSql checkup-postgres:/tmp/checkup-menu.sql
 docker exec checkup-postgres psql -U yudao -d ruoyi-vue-pro -v ON_ERROR_STOP=1 -f /tmp/checkup-menu.sql
 
+Write-Host '导入 AI 接入菜单与权限 ...'
+$agentMenuSql = Join-Path $PSScriptRoot '..\sql\checkup-agent-menu-pg.sql'
+docker cp $agentMenuSql checkup-postgres:/tmp/checkup-agent-menu.sql
+docker exec checkup-postgres psql -U yudao -d ruoyi-vue-pro -v ON_ERROR_STOP=1 -f /tmp/checkup-agent-menu.sql
+
 Write-Host ''
 Write-Host '环境就绪：'
 Write-Host '  PostgreSQL 127.0.0.1:5432 / ruoyi-vue-pro / yudao / yudao123'

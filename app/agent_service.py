@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import socket
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -798,6 +799,92 @@ class AgentService:
         self._active_project(project_id, tenant_id, allow_read_only=True)
         return {"items": self.traces.list(project_id, limit, tenant_id)}
 
+    def project_status(self, project_id: str, tenant_id: str = "1") -> dict:
+        project = self._active_project(project_id, tenant_id, allow_read_only=True)
+        conn = self.db.connect()
+        try:
+            session = conn.execute(
+                "SELECT * FROM agent_sessions WHERE tenant_id = ? AND project_id = ? "
+                "ORDER BY updated_at DESC, id DESC LIMIT 1",
+                (tenant_id, project_id),
+            ).fetchone()
+            pending = conn.execute(
+                "SELECT COUNT(*) AS n FROM agent_confirmations "
+                "WHERE tenant_id = ? AND project_id = ? AND status = 'pending' "
+                "AND expires_at >= ?",
+                (tenant_id, project_id, now_iso()),
+            ).fetchone()["n"]
+            confirmation = conn.execute(
+                "SELECT * FROM agent_confirmations WHERE tenant_id = ? AND project_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (tenant_id, project_id),
+            ).fetchone()
+            trace = conn.execute(
+                "SELECT * FROM agent_tool_events WHERE tenant_id = ? AND project_id = ? "
+                "ORDER BY id DESC LIMIT 1",
+                (tenant_id, project_id),
+            ).fetchone()
+        finally:
+            conn.close()
+
+        summary = json.loads(confirmation["summary_json"] or "{}") if confirmation else {}
+        suggestion = ""
+        if summary:
+            suggestion = (
+                f"{summary.get('source_name') or '数据源'} · "
+                f"{summary.get('assets', 0)} 个资产 · {summary.get('fields', 0)} 个字段"
+            )
+        stage = session["stage"] if session else ""
+        if (
+            stage == "preview_ready"
+            and pending == 0
+            and confirmation is not None
+            and confirmation["status"] == "committed"
+        ):
+            stage = "committed"
+        return {
+            "project_id": project["id"],
+            "hospital_name": project["hospital_name"],
+            "last_session_id": session["id"] if session else "",
+            "last_session_at": session["updated_at"] if session else "",
+            "last_session_stage": stage,
+            "last_session_actor": session["actor"] if session else "",
+            "pending_confirmations": pending,
+            "last_suggestion": suggestion,
+            "last_confirmation": self._public_confirmation(
+                self.confirmations._row(confirmation)
+            ) if confirmation else None,
+            "last_trace_at": trace["created_at"] if trace else "",
+        }
+
+    def mcp_status(self) -> dict:
+        try:
+            from app.mcp_server import server
+
+            tools = sorted(server._tool_manager._tools)
+        except Exception:
+            tools = []
+        reachable = False
+        try:
+            with socket.create_connection(("127.0.0.1", 8766), timeout=0.25):
+                reachable = True
+        except OSError:
+            reachable = False
+        return {
+            "services": [
+                {
+                    "name": "checkup-mcp",
+                    "title": "澄源 · 数据治理体检 MCP",
+                    "transport": "stdio + streamable-http",
+                    "endpoint": "http://127.0.0.1:8766/mcp",
+                    "status": "online" if reachable else "registered",
+                    "reachable": reachable,
+                    "tool_count": len(tools),
+                }
+            ],
+            "tools": tools,
+        }
+
     def _active_project(
         self, project_id: str, tenant_id: str, allow_read_only: bool = False
     ) -> dict:
@@ -954,4 +1041,6 @@ class AgentService:
             "summary": summary,
             "actor": confirmation["actor"],
             "wrote_assets": confirmation["status"] == "committed",
+            "created_at": confirmation.get("created_at", ""),
+            "used_at": confirmation.get("used_at", ""),
         }

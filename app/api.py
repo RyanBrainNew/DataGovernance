@@ -634,6 +634,20 @@ def agent_examples(service: AgentService = Depends(get_agent_service)) -> dict:
     return service.examples()
 
 
+@router.get("/agent/mcp-status")
+def agent_mcp_status(service: AgentService = Depends(get_agent_service)) -> dict:
+    return service.mcp_status()
+
+
+@router.get("/projects/{project_id}/agent-status")
+def project_agent_status(
+    project_id: str,
+    service: AgentService = Depends(get_agent_service),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return service.project_status(project_id, tenant_id)
+
+
 @router.post("/agent/sessions", status_code=201)
 def create_agent_session(
     payload: AgentSessionCreate,

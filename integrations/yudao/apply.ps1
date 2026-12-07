@@ -113,6 +113,18 @@ if (Test-Path $viewTarget) {
 }
 Copy-Item -LiteralPath $viewSource -Destination $viewTarget -Recurse -Force
 
+# 4.1 隐藏芋道自带的“首页”侧栏入口，导航只保留系统管理与数据治理体检
+$remainingRoute = Join-Path $UiRoot 'src\router\modules\remaining.ts'
+$remainingText = Get-Content -LiteralPath $remainingRoute -Raw -Encoding UTF8
+if ($remainingText -notmatch "(?s)name: 'Home',\s*meta: \{ hidden: true \}") {
+    $remainingText = $remainingText -replace (
+        "(?s)(name: 'Home',\s*meta: )\{\}",
+        '$1{ hidden: true }'
+    )
+    Set-Content -LiteralPath $remainingRoute -Value $remainingText -Encoding utf8NoBOM -NoNewline
+    Write-Host '已隐藏芋道默认“首页”侧栏入口'
+}
+
 Write-Host ''
 Write-Host '完成。下一步：'
 Write-Host "1. 启动 PostgreSQL + Redis 并初始化: $PSScriptRoot\dev\up.ps1"

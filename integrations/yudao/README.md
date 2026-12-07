@@ -28,9 +28,9 @@ SQLite / 后续 PostgreSQL
 
 | 路径 | 内容 |
 | --- | --- |
-| `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**` 和 `/checkup/source/**` |
+| `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**`、`/checkup/source/**`、`/checkup/scan/**`、`/checkup/report/**`、`/checkup/agent/**` |
 | `frontend/src/api/checkup` | 前端 API |
-| `frontend/src/views/checkup` | 体检项目、数据接入页面 |
+| `frontend/src/views/checkup` | 体检项目、数据接入、扫描与问题、执行报告、AI 接入页面 |
 | `sql/checkup-menu.sql` | 菜单与按钮权限 |
 | `apply.ps1` | 把 overlay 应用到本机芋道源码 |
 
@@ -70,6 +70,33 @@ SQLite / 后续 PostgreSQL
 
 `apply.ps1` 会把 `application-local.yaml` 的 master/slave 数据源从 MySQL 切到 PostgreSQL，并补 PostgreSQL runtime 驱动。PG 下 Druid 的 PreparedStatement 缓存会出现 `statement has been closed` 的间歇错误，因此本地数据源改用 HikariCP；MySQL 版菜单 SQL 保留在 `sql/checkup-menu.sql`，PostgreSQL 版为 `sql/checkup-menu-pg.sql`。
 
+## 清理芋道演示菜单
+
+首次接入产品环境时，执行：
+
+```powershell
+docker cp integrations\yudao\sql\cleanup-demo-menus-pg.sql checkup-postgres:/tmp/cleanup-demo-menus-pg.sql
+docker exec checkup-postgres psql -U yudao -d ruoyi-vue-pro -v ON_ERROR_STOP=1 -f /tmp/cleanup-demo-menus-pg.sql
+```
+
+规则：
+
+- 只保留根菜单 `系统管理（/system）` 与 `数据治理体检（/checkup）`；
+- 系统管理只保留租户、用户、角色、菜单、部门、操作日志；
+- 递归删除其余根模块及子菜单，并清除 `system_role_menu` 授权和悬空授权；
+- 首次执行会创建 `system_menu_backup_cleanup_20261207` 与 `system_role_menu_backup_cleanup_20261207`。
+
+回滚：
+
+```sql
+BEGIN;
+DELETE FROM system_menu;
+INSERT INTO system_menu SELECT * FROM system_menu_backup_cleanup_20261207;
+DELETE FROM system_role_menu;
+INSERT INTO system_role_menu SELECT * FROM system_role_menu_backup_cleanup_20261207;
+COMMIT;
+```
+
 ## 已验证
 
 - Docker PostgreSQL 16 + Redis 7 启动、芋道 PG 初始化脚本导入成功。
@@ -97,7 +124,10 @@ SQLite / 后续 PostgreSQL
 
 - 体检项目列表、创建、编辑、详情、审计、启动、归档。
 - 文件/目录/SFTP 数据源登记、脱敏预览、字段映射建议、资产确认、资产搜索。
-- 菜单与按钮权限。
+- 扫描与问题、执行报告页面。
+- AI 接入：项目会话、结构化建议、两阶段确认、工具轨迹、MCP 服务状态。
+- 项目详情「AI 状态」：最近会话、待确认数、最近建议摘要。
+- 菜单与按钮权限，包含 `checkup:agent:query` / `checkup:agent:confirm`。
 - 租户隔离与操作人审计。
 
 扫描、问题、报告仍按 #3–#8 逐步接入；Java 模块只做透传，不复制业务逻辑。
