@@ -92,3 +92,12 @@ export const getCheckupDelivery = (projectId: string, reportId: string) => {
     params: { projectId, reportId }
   })
 }
+
+export const confirmCheckupDelivery = (data: {
+  token: string
+  customer_name: string
+  customer_title?: string
+  note?: string
+}) => {
+  return request.post<any>({ url: '/checkup/report/delivery/confirm', data })
+}

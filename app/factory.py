@@ -24,6 +24,7 @@ from app.report import ReportRepository
 from app.scan_repository import ScanRepository
 from app.schemas import FIELD_LABELS
 from app.source_repository import SourceRepository
+from app.workbench import WorkbenchRepository
 
 
 def create_app(
@@ -50,6 +51,15 @@ def create_app(
         confirmations,
         traces,
         sessions,
+    )
+    app.state.workbench = WorkbenchRepository(
+        database,
+        app.state.projects,
+        app.state.sources,
+        app.state.scans,
+        app.state.reports,
+        app.state.deliveries,
+        app.state.agent,
     )
     expected_token = config.internal_token() if internal_token is None else internal_token
 

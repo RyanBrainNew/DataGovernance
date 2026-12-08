@@ -37,6 +37,7 @@ from app.schemas import (
     SourcePreviewRequest,
 )
 from app.source_repository import SourceRepository
+from app.workbench import WorkbenchRepository
 
 
 router = APIRouter(prefix="/api")
@@ -64,6 +65,10 @@ def get_delivery_repo(request: Request) -> DeliveryRepository:
 
 def get_agent_service(request: Request) -> AgentService:
     return request.app.state.agent
+
+
+def get_workbench_repo(request: Request) -> WorkbenchRepository:
+    return request.app.state.workbench
 
 
 def get_actor(
@@ -172,6 +177,15 @@ def project_audit(
     tenant_id: str = Depends(get_tenant_id),
 ) -> dict:
     return {"items": repo.audit_events(project_id, tenant_id)}
+
+
+@router.get("/projects/{project_id}/workbench")
+def project_workbench(
+    project_id: str,
+    repo: WorkbenchRepository = Depends(get_workbench_repo),
+    tenant_id: str = Depends(get_tenant_id),
+) -> dict:
+    return repo.get(project_id, tenant_id)
 
 
 @router.get("/projects/{project_id}/sources")

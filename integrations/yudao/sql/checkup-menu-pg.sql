@@ -9,6 +9,8 @@ INSERT INTO system_menu
 VALUES
 (910000, '数据治理体检', '', 1, 35, 0, '/checkup', 'ep:data-analysis', NULL,
  NULL, 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
+(910042, '体检工作台', 'checkup:project:query', 2, 0, 910000, 'workbench', 'ep:monitor',
+ 'checkup/workbench/index', 'CheckupWorkbench', 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
 (910001, '体检项目', 'checkup:project:query', 2, 1, 910000, 'project', 'ep:document-checked',
  'checkup/project/index', 'CheckupProject', 0, true, true, true, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0),
 (910002, '项目创建', 'checkup:project:create', 3, 1, 910001, '', '#', NULL,
@@ -50,7 +52,7 @@ WITH grants AS (
            (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
                + ROW_NUMBER() OVER (ORDER BY r.role_id, m.id) AS new_id
     FROM (SELECT 1 AS role_id UNION ALL SELECT 2) r
-    JOIN system_menu m ON m.id BETWEEN 910000 AND 910033
+    JOIN system_menu m ON m.id BETWEEN 910000 AND 910042
     WHERE NOT EXISTS (
         SELECT 1 FROM system_role_menu rm
         WHERE rm.role_id = r.role_id AND rm.menu_id = m.id AND rm.tenant_id = 1

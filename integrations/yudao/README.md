@@ -30,8 +30,9 @@ SQLite / 后续 PostgreSQL
 | --- | --- |
 | `backend/yudao-module-checkup` | Java 代理模块，提供 `/checkup/project/**`、`/checkup/source/**`、`/checkup/scan/**`、`/checkup/report/**`、`/checkup/agent/**` |
 | `frontend/src/api/checkup` | 前端 API |
-| `frontend/src/views/checkup` | 体检项目、数据接入、扫描与问题、执行报告、AI 接入页面 |
+| `frontend/src/views/checkup` | 体检工作台、体检项目、数据接入、扫描与问题、执行报告、AI 接入页面 |
 | `sql/checkup-menu.sql` | 菜单与按钮权限 |
+| `sql/checkup-workbench-menu-pg.sql` | 体检工作台菜单（幂等） |
 | `apply.ps1` | 把 overlay 应用到本机芋道源码 |
 
 ## 应用
@@ -43,6 +44,12 @@ SQLite / 后续 PostgreSQL
 脚本默认查找 `..\_upstream\ruoyi-vue-pro-*` 和 `..\_upstream\yudao-ui-admin-vue3-*`，也可以用 `-YudaoRoot` / `-UiRoot` 指定。
 
 应用后：
+
+0. 如使用动态菜单，执行一次工作台菜单脚本（幂等）：
+   ```powershell
+   docker cp integrations\yudao\sql\checkup-workbench-menu-pg.sql checkup-postgres:/tmp/checkup-workbench-menu-pg.sql
+   docker exec checkup-postgres psql -U yudao -d ruoyi-vue-pro -v ON_ERROR_STOP=1 -f /tmp/checkup-workbench-menu-pg.sql
+   ```
 
 1. 配置环境变量。复制仓库根 `.env.example` 为 `.env.local`，填写远端 PostgreSQL / Redis：
    ```powershell
@@ -142,7 +149,8 @@ COMMIT;
 - 扫描与问题、执行报告页面。
 - AI 接入：项目会话、结构化建议、两阶段确认、工具轨迹、MCP 服务状态。
 - 项目详情「AI 状态」：最近会话、待确认数、最近建议摘要。
-- 首页：`apply.ps1` 会用 overlay 的 `frontend/src/views/Home/Index.vue` 替换芋道演示首页，只保留体检工作区入口。
+- 体检工作台：登录首页直接展示项目、五步流程、问题分布、AI 建议和操作时间线；登记数据源、确认资产、扫描、报告下载和交付确认都在工作台完成。
+- 首页：`apply.ps1` 会用 overlay 的 `frontend/src/views/Home/Index.vue` 替换芋道演示首页，直接渲染体检工作台。
 - 菜单与按钮权限，包含 `checkup:agent:query` / `checkup:agent:confirm`。
 - 租户隔离与操作人审计。
 

@@ -1,0 +1,48 @@
+-- 体检工作台菜单（PostgreSQL）
+-- 登录后的首页直接渲染工作台；此菜单同时提供侧栏入口。
+
+INSERT INTO system_menu
+(id, name, permission, type, sort, parent_id, path, icon, component,
+ component_name, status, visible, keep_alive, always_show,
+ creator, create_time, updater, update_time, deleted)
+VALUES
+(910042, '体检工作台', 'checkup:project:query', 2, 0, 910000, 'workbench', 'ep:monitor',
+ 'checkup/workbench/index', 'CheckupWorkbench', 0, true, true, true,
+ 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    permission = EXCLUDED.permission,
+    type = EXCLUDED.type,
+    sort = EXCLUDED.sort,
+    parent_id = EXCLUDED.parent_id,
+    path = EXCLUDED.path,
+    icon = EXCLUDED.icon,
+    component = EXCLUDED.component,
+    component_name = EXCLUDED.component_name,
+    status = EXCLUDED.status,
+    visible = EXCLUDED.visible,
+    keep_alive = EXCLUDED.keep_alive,
+    always_show = EXCLUDED.always_show,
+    updater = '1',
+    update_time = CURRENT_TIMESTAMP,
+    deleted = 0;
+
+WITH grants AS (
+    SELECT role_id,
+           910042 AS menu_id,
+           (SELECT COALESCE(MAX(id), 0) FROM system_role_menu)
+               + ROW_NUMBER() OVER (ORDER BY role_id) AS new_id
+    FROM (
+        SELECT 1 AS role_id UNION ALL SELECT 2
+    ) roles
+    WHERE NOT EXISTS (
+        SELECT 1 FROM system_role_menu rm
+        WHERE rm.role_id = roles.role_id
+          AND rm.menu_id = 910042
+          AND rm.tenant_id = 1
+    )
+)
+INSERT INTO system_role_menu
+(id, role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT new_id, role_id, menu_id, 'admin', CURRENT_TIMESTAMP, '1', CURRENT_TIMESTAMP, 0, 1
+FROM grants;

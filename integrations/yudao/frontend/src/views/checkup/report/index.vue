@@ -175,8 +175,10 @@
 import * as CheckupApi from '@/api/checkup/project'
 import * as ReportApi from '@/api/checkup/report'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 
 defineOptions({ name: 'CheckupReport' })
+const route = useRoute()
 
 const projectLoading = ref(false)
 const projects = ref<CheckupApi.CheckupProject[]>([])
@@ -199,7 +201,11 @@ const loadProjects = async () => {
   try {
     const data = await CheckupApi.getCheckupProjectPage({ limit: 100, offset: 0 })
     projects.value = data.items
-    if (!projectId.value && data.items.length) {
+    const requested = typeof route.query.projectId === 'string' ? route.query.projectId : ''
+    if (!projectId.value && requested && data.items.some((item) => item.id === requested)) {
+      projectId.value = requested
+      await loadReports()
+    } else if (!projectId.value && data.items.length) {
       projectId.value = data.items[0].id
       await loadReports()
     }

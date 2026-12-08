@@ -1,4 +1,4 @@
-"""芋道首页验收：无演示卡片、有体检入口，管理员与普通账号一致。"""
+"""芋道首页验收：登录后直接进入体检工作台，管理员与普通账号一致。"""
 
 from pathlib import Path
 
@@ -42,14 +42,17 @@ def boot_script(token: dict) -> str:
 
 
 def check_home(page, label: str, screenshot: Path, errors: list[str]) -> None:
-    page.goto(f"{BASE}/index", wait_until="networkidle")
-    page.get_by_text("体检工作区").wait_for()
+    page.goto(f"{BASE}/index", wait_until="domcontentloaded")
+    page.get_by_text("体检工作台", exact=True).wait_for()
+    page.get_by_text("当前体检包").wait_for()
     body = page.locator("body").inner_text()
     missing = [text for text in DEMO_TEXTS if text in body]
     if missing:
         errors.append(f"{label}: 仍有演示卡片 {missing}")
-    if "体检项目" not in body:
-        errors.append(f"{label}: 缺少体检项目入口")
+    if "新建体检项目" not in body:
+        errors.append(f"{label}: 缺少新建项目入口")
+    if "登记项目" not in body or "客户交付" not in body:
+        errors.append(f"{label}: 五步流程条不完整")
     page.screenshot(path=str(screenshot), full_page=True)
 
 
@@ -79,10 +82,6 @@ def main() -> None:
                 else None,
             )
             check_home(page, label, screenshot, errors)
-
-            if label == "管理员":
-                page.locator(".entry-card").filter(has_text="体检项目").first.click()
-                page.wait_for_url("**/checkup/project")
             context.close()
         browser.close()
 

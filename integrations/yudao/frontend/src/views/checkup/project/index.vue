@@ -316,9 +316,10 @@
 import * as CheckupApi from '@/api/checkup/project'
 import * as AgentApi from '@/api/checkup/agent'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 defineOptions({ name: 'CheckupProject' })
+const route = useRoute()
 const router = useRouter()
 
 const loading = ref(true)
@@ -534,6 +535,14 @@ const handleArchive = async (row: CheckupApi.CheckupProject) => {
 onMounted(async () => {
   meta.value = await CheckupApi.getCheckupMeta()
   await getList()
+  const requested = typeof route.query.projectId === 'string' ? route.query.projectId : ''
+  if (requested) {
+    try {
+      await openDetail(await CheckupApi.getCheckupProject(requested))
+    } catch {
+      // 链接里的项目可能已被删除
+    }
+  }
 })
 </script>
 

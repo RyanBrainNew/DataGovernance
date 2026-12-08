@@ -338,8 +338,10 @@
 import * as CheckupApi from '@/api/checkup/project'
 import * as ScanApi from '@/api/checkup/scan'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 
 defineOptions({ name: 'CheckupScan' })
+const route = useRoute()
 
 const projectLoading = ref(false)
 const projects = ref<CheckupApi.CheckupProject[]>([])
@@ -414,7 +416,10 @@ const loadProjects = async () => {
   try {
     const data = await CheckupApi.getCheckupProjectPage({ status: 'active', limit: 100, offset: 0 })
     projects.value = data.items
-    if (!projectId.value && data.items.length) {
+    const requested = typeof route.query.projectId === 'string' ? route.query.projectId : ''
+    if (!projectId.value && requested && data.items.some((item) => item.id === requested)) {
+      projectId.value = requested
+    } else if (!projectId.value && data.items.length) {
       projectId.value = data.items[0].id
     }
   } finally {
@@ -598,6 +603,13 @@ onMounted(async () => {
   await Promise.all([loadProjects(), loadCatalog()])
   if (projectId.value) {
     await loadScans()
+    const requested = typeof route.query.findingId === 'string' ? route.query.findingId : ''
+    if (requested) {
+      const row = findings.value.find((item) => item.id === requested)
+      if (row) {
+        await openFinding(row)
+      }
+    }
   }
 })
 </script>

@@ -112,6 +112,16 @@ public class CheckupReportController {
         return success(checkupServiceClient.getDelivery(projectId, reportId));
     }
 
+    @PostMapping("/delivery/confirm")
+    @Operation(summary = "工作台内代客户确认交付")
+    @PreAuthorize("@ss.hasPermission('checkup:report:delivery')")
+    public CommonResult<JsonNode> confirmDelivery(@RequestBody ObjectNode body) {
+        String token = required(body, "token");
+        ObjectNode payload = body.deepCopy();
+        payload.remove("token");
+        return success(checkupServiceClient.confirmDelivery(token, payload));
+    }
+
     private String required(ObjectNode body, String field) {
         String value = body.path(field).asText(null);
         if (!StringUtils.hasText(value)) {

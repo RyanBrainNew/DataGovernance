@@ -68,6 +68,10 @@ public class CheckupServiceClient {
         return request(HttpMethod.GET, url("/api/projects/{id}/audit"), null, id);
     }
 
+    public JsonNode getWorkbench(String id) {
+        return request(HttpMethod.GET, url("/api/projects/{id}/workbench"), null, id);
+    }
+
     public JsonNode createProject(ObjectNode body) {
         return request(HttpMethod.POST, url("/api/projects"), body);
     }
@@ -352,6 +356,14 @@ public class CheckupServiceClient {
                 HttpMethod.GET,
                 url("/api/projects/" + projectId + "/reports/" + reportId + "/delivery"),
                 null
+        );
+    }
+
+    public JsonNode confirmDelivery(String token, ObjectNode body) {
+        return request(
+                HttpMethod.POST,
+                url("/api/delivery/" + token + "/confirm"),
+                body
         );
     }
 
