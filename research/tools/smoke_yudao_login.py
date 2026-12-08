@@ -77,7 +77,7 @@ def main() -> None:
                 inputs.nth(1).fill(password)
                 page.locator(".login-form button").filter(has_text="登录").first.click()
                 page.wait_for_function(
-                    "document.body.innerText.includes('体检工作区')",
+                    "document.body.innerText.includes('体检工作台')",
                     timeout=30_000,
                 )
                 if not page.url.rstrip("/").endswith("/index"):

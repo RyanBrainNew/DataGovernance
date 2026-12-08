@@ -58,10 +58,10 @@ SQLite / 后续 PostgreSQL
    # REDIS_HOST / REDIS_PORT / REDIS_PASSWORD / REDIS_DB
    ```
    `.env.local` 已被 `.gitignore` 忽略，不要提交真实凭据。
-2. 初始化远端库（只需一次）。建库后恢复备份，`psql` 可使用一次性客户端：
+2. 初始化远端库（只需一次）。库名默认是 `data_governance`，以 `.env.local` 的 `DB_NAME` 为准；建库后恢复备份，`psql` 可使用一次性客户端：
    ```powershell
-   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d postgres -c "CREATE DATABASE <db_name>"
-   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d <db_name> -f <backup.sql>
+   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d postgres -c "CREATE DATABASE data_governance"
+   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d data_governance -f <backup.sql>
    ```
 3. 启动 FastAPI：
    ```powershell
@@ -90,7 +90,7 @@ SQLite / 后续 PostgreSQL
 .\integrations\yudao\dev\up.ps1 -OfflineDemo
 ```
 
-回滚：恢复备份到原库或新建库，并将 `.env.local` 的 `DB_*` / `REDIS_*` 改回目标环境；本次迁移备份为 `C:\Users\Administrator.SC-202402081735\orca\backups\dg-local-pg-20261208.sql`。
+回滚：恢复备份到原库或新建库，并将 `.env.local` 的 `DB_*` / `REDIS_*` 改回目标环境；本次迁移前的完整备份为 `C:\Users\Administrator.SC-202402081735\orca\backups\data_governance-20261208.dump`（`pg_restore` 格式）。
 
 ## 清理芋道演示菜单
 
