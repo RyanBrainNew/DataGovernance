@@ -33,14 +33,14 @@ def connect(db: str):
             host=os.environ.get("PGHOST", "127.0.0.1"),
             port=int(os.environ.get("PGPORT", "5432")),
             user=os.environ.get("PGUSER", "yudao"),
-            password=os.environ.get("PGPASSWORD", "yudao123"),
+            password=os.environ.get("PGPASSWORD", ""),
             database=os.environ.get("PGDATABASE", "checkup_demo"),
         )
     return pymysql.connect(
         host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
         port=int(os.environ.get("MYSQL_PORT", "3307")),
         user=os.environ.get("MYSQL_USER", "root"),
-        password=os.environ.get("MYSQL_PASSWORD", "test123"),
+        password=os.environ.get("MYSQL_PASSWORD", ""),
         database=os.environ.get("MYSQL_DATABASE", "checkup"),
         charset="utf8mb4",
         cursorclass=pymysql.cursors.DictCursor,

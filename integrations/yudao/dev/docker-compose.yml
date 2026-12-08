@@ -3,10 +3,11 @@ services:
     image: postgres:16-alpine
     container_name: checkup-postgres
     restart: unless-stopped
+    profiles: ["offline-demo"]
     environment:
       POSTGRES_DB: ruoyi-vue-pro
       POSTGRES_USER: yudao
-      POSTGRES_PASSWORD: yudao123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
       TZ: Asia/Shanghai
     ports:
       - "5432:5432"
@@ -22,6 +23,7 @@ services:
     image: redis:7-alpine
     container_name: checkup-redis
     restart: unless-stopped
+    profiles: ["offline-demo"]
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"

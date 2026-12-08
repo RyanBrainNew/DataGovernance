@@ -44,22 +44,29 @@ SQLite / 后续 PostgreSQL
 
 应用后：
 
-1. 启动 PostgreSQL + Redis 并初始化（首次会导入芋道 PG 脚本和体检菜单）：
+1. 配置环境变量。复制仓库根 `.env.example` 为 `.env.local`，填写远端 PostgreSQL / Redis：
    ```powershell
-   .\integrations\yudao\dev\up.ps1
+   Copy-Item .env.example .env.local
+   # DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD
+   # REDIS_HOST / REDIS_PORT / REDIS_PASSWORD / REDIS_DB
    ```
-   本地默认：`ruoyi-vue-pro` / `yudao` / `yudao123`，Redis 无密码。
-2. 启动 FastAPI：
+   `.env.local` 已被 `.gitignore` 忽略，不要提交真实凭据。
+2. 初始化远端库（只需一次）。建库后恢复备份，`psql` 可使用一次性客户端：
+   ```powershell
+   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d postgres -c "CREATE DATABASE <db_name>"
+   psql -h $env:DB_HOST -p $env:DB_PORT -U $env:DB_USER -d <db_name> -f <backup.sql>
+   ```
+3. 启动 FastAPI：
    ```powershell
    $env:CHECKUP_INTERNAL_TOKEN='dev-checkup-token'
    .venv\Scripts\python.exe -m app.main
    ```
-3. 启动芋道后端（需要 Java 17 + Maven）：
+4. 启动芋道后端（需要 Java 17 + Maven）。`application-local.yaml` 只使用占位符，必须先从 `.env.local` 导入 `DB_*` / `REDIS_*` 环境变量：
    ```powershell
    mvn -pl yudao-server -am -DskipTests package
    java -jar yudao-server\target\yudao-server.jar --spring.profiles.active=local
    ```
-4. 启动前端：
+5. 启动前端：
    ```powershell
    cd ..\_upstream\yudao-ui-admin-vue3-*
    pnpm install
@@ -68,7 +75,15 @@ SQLite / 后续 PostgreSQL
 
 默认地址：前端 `http://localhost:80`，后端 `http://localhost:48080`，FastAPI `http://127.0.0.1:8000`。
 
-`apply.ps1` 会把 `application-local.yaml` 的 master/slave 数据源从 MySQL 切到 PostgreSQL，并补 PostgreSQL runtime 驱动。PG 下 Druid 的 PreparedStatement 缓存会出现 `statement has been closed` 的间歇错误，因此本地数据源改用 HikariCP；MySQL 版菜单 SQL 保留在 `sql/checkup-menu.sql`，PostgreSQL 版为 `sql/checkup-menu-pg.sql`。
+`apply.ps1` 会把 `application-local.yaml` 的 master/slave 数据源切到 PostgreSQL，并改为读取 `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`；Redis 读取 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DB`。yaml 中不再保留真实默认值。PG 下 Druid 的 PreparedStatement 缓存会出现 `statement has been closed` 的间歇错误，因此数据源使用 HikariCP。
+
+`up.ps1` 默认不启动任何容器；`docker-compose.yml` 仅保留为离线演示。需要本地容器时显式执行：
+
+```powershell
+.\integrations\yudao\dev\up.ps1 -OfflineDemo
+```
+
+回滚：恢复备份到原库或新建库，并将 `.env.local` 的 `DB_*` / `REDIS_*` 改回目标环境；本次迁移备份为 `C:\Users\Administrator.SC-202402081735\orca\backups\dg-local-pg-20261208.sql`。
 
 ## 清理芋道演示菜单
 

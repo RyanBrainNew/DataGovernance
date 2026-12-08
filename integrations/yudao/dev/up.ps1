@@ -1,8 +1,17 @@
 param(
-    [string]$YudaoRoot
+    [string]$YudaoRoot,
+    [switch]$OfflineDemo
 )
 
 $ErrorActionPreference = 'Stop'
+
+if (-not $OfflineDemo) {
+    Write-Host '默认使用远端 PostgreSQL / Redis，不启动本地容器。'
+    Write-Host '请从仓库根目录复制 .env.example 为 .env.local，并填写 DB_* / REDIS_*。'
+    Write-Host '离线演示需要本地容器时，显式执行：.\integrations\yudao\dev\up.ps1 -OfflineDemo'
+    exit 0
+}
+
 $compose = Join-Path $PSScriptRoot 'docker-compose.yml'
 if (-not $YudaoRoot) {
     $upstream = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\_upstream') -ErrorAction SilentlyContinue
@@ -14,7 +23,7 @@ if (-not $YudaoRoot -or -not (Test-Path $YudaoRoot)) {
 }
 
 Write-Host '启动 PostgreSQL + Redis ...'
-docker compose -f $compose up -d
+docker compose -f $compose --profile offline-demo up -d
 
 Write-Host '等待 PostgreSQL 就绪 ...'
 $status = ''
@@ -47,5 +56,5 @@ docker exec checkup-postgres psql -U yudao -d ruoyi-vue-pro -v ON_ERROR_STOP=1 -
 
 Write-Host ''
 Write-Host '环境就绪：'
-Write-Host '  PostgreSQL 127.0.0.1:5432 / ruoyi-vue-pro / yudao / yudao123'
+Write-Host '  PostgreSQL 127.0.0.1:5432 / ruoyi-vue-pro / yudao'
 Write-Host '  Redis      127.0.0.1:6379'

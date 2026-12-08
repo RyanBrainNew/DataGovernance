@@ -13,6 +13,11 @@ research/source/
 data/
 .pytest-tmp/
 
+# Local environment variables (never commit real credentials)
+.env
+.env.local
+.env.*.local
+
 # Yudao overlay build output (when applied into a local copy)
 integrations/yudao/**/target/
 
