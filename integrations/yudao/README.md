@@ -35,6 +35,35 @@ SQLite / 后续 PostgreSQL
 | `sql/checkup-workbench-menu-pg.sql` | 体检工作台菜单（幂等） |
 | `apply.ps1` | 把 overlay 应用到本机芋道源码 |
 
+## 一键启动与自检
+
+日常启动不需要记多个命令，先确认 `.env.local` 已填写 `DB_*` / `REDIS_*`，然后执行：
+
+```powershell
+pwsh -File integrations\yudao\dev\start-all.ps1
+```
+
+脚本会：
+
+1. 重放 `apply.ps1`（可用 `-SkipApply` 跳过）；
+2. 加载 `.env.local`；
+3. 启动 FastAPI `127.0.0.1:8000`、芋道后端 `127.0.0.1:48080`、前端 `127.0.0.1:5173`；
+4. 等待端口就绪并执行健康自检。
+
+`start-all.ps1` 会自动使用仓库同级 `..\_tools` 下的 JDK 17 与 Maven；前端 `node_modules` 缺失时会自动执行 `pnpm install`。日志写入 `data\logs`。需要重启时加 `-Restart`：
+
+```powershell
+pwsh -File integrations\yudao\dev\start-all.ps1 -Restart
+```
+
+单独做自检：
+
+```powershell
+pwsh -File integrations\yudao\dev\check-health.ps1
+```
+
+自检覆盖端口 `5173` / `48080` / `8000`、`GET /login` 与 `GET /index` 返回 200、登录页无“芋道”且标题为“数据治理体检平台”、`admin/admin123` 与 `checkupagentuser/Test1234` 真实登录、体检 BFF `/checkup/project/meta`。任何一项失败都会返回非零退出码，便于定时任务或交付前检查“服务停了没人知道”的问题。
+
 ## 应用
 
 ```powershell
@@ -80,9 +109,11 @@ SQLite / 后续 PostgreSQL
    pnpm dev
    ```
 
-默认地址：前端 `http://localhost:80`，后端 `http://localhost:48080`，FastAPI `http://127.0.0.1:8000`。
+默认地址：前端 `http://127.0.0.1:5173`，后端 `http://127.0.0.1:48080`，FastAPI `http://127.0.0.1:8000`。
 
 `apply.ps1` 会把 `application-local.yaml` 的 master/slave 数据源切到 PostgreSQL，并改为读取 `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`；Redis 读取 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DB`。yaml 中不再保留真实默认值。PG 下 Druid 的 PreparedStatement 缓存会出现 `statement has been closed` 的间歇错误，因此数据源使用 HikariCP。
+
+品牌 overlay 也在 `apply.ps1` 中：会覆盖 `index.html`、登录页组件、顶部布局、logo，并把 `VITE_APP_TITLE`、`VITE_APP_DEFAULT_LOGIN_TENANT`、`VITE_PORT` 写入前端 `.env` / `.env.local`。单租户部署下顶部租户切换入口已隐藏。所有改动只落在 `_upstream` 的副本，重新拉取上游后重跑 `apply.ps1` 即可恢复，不需要手工改 `_upstream`。
 
 `up.ps1` 默认不启动任何容器；`docker-compose.yml` 仅保留为离线演示。需要本地容器时显式执行：
 
@@ -132,7 +163,10 @@ COMMIT;
 ```powershell
 .venv\Scripts\python.exe research\tools\smoke_yudao.py
 .venv\Scripts\python.exe -X utf8 research\tools\smoke_yudao_sources.py
+.venv\Scripts\python.exe research\tools\smoke_yudao_branding.py
 ```
+
+`smoke_yudao_branding.py` 会检查 `/login` 与 `/index` 的标题、DOM、meta 不含“芋道”，并验证管理员与普通账号真实登录进入 `/index`；截图输出到 `research/source/login_branding_*.png` 与 `index_branding_*.png`。
 
 ## 鉴权与租户
 

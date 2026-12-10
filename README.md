@@ -106,11 +106,12 @@ AI-native 接入原型：`prototype/agent.html`（对话 + 画布 + 工具轨迹
 产品主入口改为芋道 `ruoyi-vue-pro` 管理后台；体检域保持独立 FastAPI 服务：
 
 ```powershell
-.\integrations\yudao\apply.ps1
-.\integrations\yudao\dev\up.ps1
+pwsh -File integrations\yudao\apply.ps1
+pwsh -File integrations\yudao\dev\start-all.ps1
+pwsh -File integrations\yudao\dev\check-health.ps1
 ```
 
-`up.ps1` 用 Docker 启动 PostgreSQL 16 + Redis 7，并首次导入芋道 PG 脚本和体检菜单。`apply.ps1` 会把 Java 代理模块、Vue 页面、PostgreSQL 驱动和菜单权限应用到本机芋道源码。当前后台已有“体检项目”和“数据接入”两个页面。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
+`start-all.ps1` 会加载 `.env.local`、启动前端 `5173`、芋道后端 `48080` 与 FastAPI `8000`，并执行健康自检；`-Restart` 可重启三个服务。`check-health.ps1` 单独检查端口、登录页、`/index` 和两个账号的真实登录。`apply.ps1` 会把 Java 代理模块、Vue 页面、品牌 overlay、PostgreSQL 驱动和菜单权限应用到本机芋道源码。需要本地 PostgreSQL + Redis 容器时显式执行 `up.ps1 -OfflineDemo`。详细步骤、鉴权与租户说明见 `integrations/yudao/README.md`。
 
 ## 重要说明
 

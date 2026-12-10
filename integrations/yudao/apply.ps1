@@ -25,6 +25,31 @@ if (-not $UiRoot -or -not (Test-Path $UiRoot)) {
 Write-Host "Yudao backend : $YudaoRoot"
 Write-Host "Yudao frontend: $UiRoot"
 
+function Set-EnvValue {
+    param(
+        [string]$Path,
+        [string]$Key,
+        [string]$Value
+    )
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "找不到环境变量文件: $Path"
+    }
+    $lines = @(Get-Content -LiteralPath $Path -Encoding UTF8)
+    $pattern = '^\s*' + [regex]::Escape($Key) + '\s*='
+    $matched = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match $pattern) {
+            $lines[$i] = "$Key=$Value"
+            $matched = $true
+        }
+    }
+    if (-not $matched) {
+        $lines += "$Key=$Value"
+    }
+    $text = ($lines -join "`n") + "`n"
+    Set-Content -LiteralPath $Path -Value $text -Encoding utf8NoBOM -NoNewline
+}
+
 # 1. 复制 Java 模块
 $moduleSource = Join-Path $PSScriptRoot 'backend\yudao-module-checkup'
 $moduleTarget = Join-Path $YudaoRoot 'yudao-module-checkup'
@@ -141,8 +166,28 @@ $loginTarget = Join-Path $UiRoot 'src\views\Login'
 $loginComponentsTarget = Join-Path $loginTarget 'components'
 New-Item -ItemType Directory -Force -Path $loginComponentsTarget | Out-Null
 Copy-Item -LiteralPath (Join-Path $loginSource 'Login.vue') -Destination (Join-Path $loginTarget 'Login.vue') -Force
+Copy-Item -LiteralPath (Join-Path $loginSource 'SocialLogin.vue') -Destination (Join-Path $loginTarget 'SocialLogin.vue') -Force
 Copy-Item -LiteralPath (Join-Path $loginSource 'components\LoginForm.vue') -Destination (Join-Path $loginComponentsTarget 'LoginForm.vue') -Force
+Copy-Item -LiteralPath (Join-Path $loginSource 'components\MobileForm.vue') -Destination (Join-Path $loginComponentsTarget 'MobileForm.vue') -Force
 Write-Host '已裁剪登录页，只保留账号密码登录'
+$toolHeaderSource = Join-Path $PSScriptRoot 'frontend\src\layout\components\ToolHeader.vue'
+$toolHeaderTarget = Join-Path $UiRoot 'src\layout\components\ToolHeader.vue'
+Copy-Item -LiteralPath $toolHeaderSource -Destination $toolHeaderTarget -Force
+Write-Host '已隐藏单租户部署下的顶部租户切换入口'
+
+# 4.06 统一产品品牌：标题、meta、加载页与前端环境变量
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'frontend\index.html') -Destination (Join-Path $UiRoot 'index.html') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'frontend\src\assets\imgs\logo.png') -Destination (Join-Path $UiRoot 'src\assets\imgs\logo.png') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'frontend\public\logo.gif') -Destination (Join-Path $UiRoot 'public\logo.gif') -Force
+$envPath = Join-Path $UiRoot '.env'
+Set-EnvValue $envPath 'VITE_APP_TITLE' '数据治理体检平台'
+Set-EnvValue $envPath 'VITE_APP_DEFAULT_LOGIN_TENANT' '数据治理体检平台'
+Set-EnvValue $envPath 'VITE_PORT' '5173'
+Set-EnvValue $envPath 'VITE_OPEN' 'false'
+$envLocalPath = Join-Path $UiRoot '.env.local'
+Set-EnvValue $envLocalPath 'VITE_PORT' '5173'
+Set-EnvValue $envLocalPath 'VITE_OPEN' 'false'
+Write-Host '已统一前端品牌为“数据治理体检平台”'
 
 # 4.1 隐藏芋道自带的“首页”侧栏入口，导航只保留系统管理与数据治理体检
 $remainingRoute = Join-Path $UiRoot 'src\router\modules\remaining.ts'
@@ -158,8 +203,7 @@ if ($remainingText -notmatch "(?s)name: 'Home',\s*meta: \{ hidden: true \}") {
 
 Write-Host ''
 Write-Host '完成。下一步：'
-Write-Host '1. 复制 .env.example 为 .env.local，填写 DB_* / REDIS_*（不要提交）'
-Write-Host '2. 启动 FastAPI: .venv\Scripts\python.exe -m app.main'
-Write-Host '3. 启动芋道后端: 先导入 .env.local 的 DB_* / REDIS_*，再运行 java -jar yudao-server\target\yudao-server.jar --spring.profiles.active=local'
-Write-Host "4. 启动前端: cd $UiRoot; pnpm dev"
+Write-Host '  一键启动: pwsh -File integrations\yudao\dev\start-all.ps1'
+Write-Host '  健康自检: pwsh -File integrations\yudao\dev\check-health.ps1'
+Write-Host '  需要重启三个服务时: pwsh -File integrations\yudao\dev\start-all.ps1 -Restart'
 Write-Host '离线演示需要本地容器时: .\integrations\yudao\dev\up.ps1 -OfflineDemo'
